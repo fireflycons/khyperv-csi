@@ -8,7 +8,11 @@
         # Functions are called non-interactively by the service; -WhatIf/-Confirm add nothing.
         'PSUseShouldProcessForStateChangingFunctions',
         # Build and test scripts report progress to the console.
-        'PSAvoidUsingWriteHost'
+        'PSAvoidUsingWriteHost',
+        # Get-Disk deliberately shares a name with the Storage cmdlet: the manifest's
+        # DefaultCommandPrefix makes it Get-PVDisk when imported. The rule only fires
+        # on Windows, so excluding it also keeps results the same on every platform.
+        'PSAvoidOverwritingBuiltInCmdlets'
     )
 
     Rules = @{

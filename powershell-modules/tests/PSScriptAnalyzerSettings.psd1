@@ -5,6 +5,8 @@
         'PSUseSingularNouns',
         'PSUseShouldProcessForStateChangingFunctions',
         'PSAvoidUsingWriteHost',
+        # The stubs deliberately shadow the Hyper-V and Storage cmdlets (Windows only rule).
+        'PSAvoidOverwritingBuiltInCmdlets',
         # Variables set in BeforeAll/BeforeEach and used in It blocks look unused to the analyzer.
         'PSUseDeclaredVarsMoreThanAssignments',
         # Stubs declare the real cmdlets' parameters only so mocks can bind them.
