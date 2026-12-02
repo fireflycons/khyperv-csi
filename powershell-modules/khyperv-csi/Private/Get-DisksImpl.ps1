@@ -30,18 +30,9 @@ function Get-DisksImpl{
         throw "INVALID_ARGUMENT : " + $_.Exception.Message
     }
 
-    $attachedDisks = Get-VM |
-    ForEach-Object {
-        Get-VMScsiController -VMName $_.Name |
-        ForEach-Object {
-            $_.Drives |
-                Where-Object {
-                    # Filter out all attached disks that that don't reside in the PVStore.
-                    # These will be disks for VMs that are not managed by the CSI.
-                    $PVStore -eq (Split-Path -Path $_.Path -Parent)
-                }
-        }
-    }
+    # Attached disks that don't reside in the PVStore are excluded.
+    # These will be disks for VMs that are not managed by the CSI.
+    $attachedDisks = Get-AttachedStoreDrive -PVStore $PVStore
 
     $unattachedDisks = if ($storeDisks -and -not $attachedDisks) {
         $storeDisks
@@ -80,50 +71,5 @@ function Get-DisksImpl{
         }
     }
 
-    $allVolumesCount = ($allVolumes | Measure-Object).Count
-
-    if ($allVolumesCount -eq 1) {
-        $allVolumes = @(,$allVolumes)
-    } elseif ($allVolumesCount -eq 0) {
-        $allVolumes = @()
-    }
-
-    if ($MaxEntries -eq 0 -and $NextToken -eq "") {
-        # Fast return
-        return [PSCustomObject]@{
-            VHDs = $allVolumes
-            NextToken = ""
-        }
-    }
-
-    $offset = 0
-
-    if ($NextToken -match '^\d+$') {
-        $offset = [int]$NextToken
-    } elseif ($nextToken -ne "") {
-        throw "ABORTED : Invalid starting token"
-    }
-
-    $max = if ($MaxEntries -gt 0) {
-        $MaxEntries
-    } else {
-        $allVolumesCount
-    }
-
-    $end = [Math]::Min($offset + $max, $allVolumesCount)
-
-    if (-not $allVolumes) {
-        return [PSCustomObject]@{
-            VHDs = @();
-            NextToken = ""
-        }
-    }
-
-    $pagedVolumes = $allVolumes[$offset..($end-1)]
-    $newNextToken = if ($end -lt $allVolumesCount) { $end.ToString() } else { "" }
-
-    [PSCustomObject]@{
-        VHDs = $pagedVolumes
-        NextToken = $newNextToken
-    }
+    Select-Page -Items $allVolumes -MaxEntries $MaxEntries -NextToken $NextToken
 }

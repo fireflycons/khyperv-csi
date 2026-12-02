@@ -49,8 +49,49 @@ jobs:
       - name: helm-lint
         run: helm lint --set apiKey=meh --set controller.serviceUrl=http://example.com chart
 
+  # Lint (PSScriptAnalyzer) and unit test (Pester) the PowerShell module.
+  # Hyper-V is mocked, so this runs anywhere. The Windows PowerShell 5.1 leg
+  # matters: the service falls back to powershell.exe when pwsh is absent.
+  powershell-module:
+    needs: precheck
+    if: ${{ needs.precheck.outputs.skip != 'true' }}
+    name: powershell-module (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-pwsh
+            os: ubuntu-latest
+            shell: pwsh
+          - name: windows-pwsh
+            os: windows-2022
+            shell: pwsh
+          - name: windows-powershell-5.1
+            os: windows-2022
+            shell: powershell
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Lint and test
+        run: ./powershell-modules/Invoke-Tests.ps1 -InstallDependencies
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: powershell-test-results-${{ matrix.name }}
+          path: powershell-modules/TestResults
+          retention-days: 7
+
   windows-service:
-    needs: lint
+    needs:
+      - lint
+      - powershell-module
     runs-on: windows-2022
     env:
       GO111MODULE: "on"

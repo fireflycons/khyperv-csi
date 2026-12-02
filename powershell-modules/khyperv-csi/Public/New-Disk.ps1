@@ -65,7 +65,7 @@ function New-Disk {
     $freeBytes = Get-CapacityImpl -PVStore $PVStore
 
     $consumedSize = Invoke-Command -ScriptBlock {
-        if ((Get-Item -Path $PVStore).PSDrive.Name -eq 'C') {
+        if (Test-IsSystemDrive -Path $PVStore) {
             # If C drive, leave 5GB free
             $Size + $script:MinFreeSpace
         } else {

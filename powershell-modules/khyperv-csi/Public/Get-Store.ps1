@@ -3,12 +3,12 @@ function Get-Store {
     try {
         $storeVol = Get-Volume |
             Where-Object {
-                $_.DriveLetter  -and $_.DriveType -eq 'Fixed' -and (Test-Path -PathType Container -Path ($_.DriveLetter + ":\" + $script:PVStoreName))
+                $_.DriveLetter  -and $_.DriveType -eq 'Fixed' -and (Test-Path -PathType Container -Path (Get-DriveStorePath -DriveLetter $_.DriveLetter))
             }
 
         $store = Invoke-Command -ScriptBlock {
             if ($storeVol) {
-                $storeVol.DriveLetter + ":\" + $script:PVStoreName
+                Get-DriveStorePath -DriveLetter $storeVol.DriveLetter
             } else {
                 New-PVStore
             }

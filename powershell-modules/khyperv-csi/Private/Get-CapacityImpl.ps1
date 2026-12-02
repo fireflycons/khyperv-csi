@@ -25,7 +25,7 @@ function Get-CapacityImpl {
         throw "INVALID_ARGUMENT : " + $_.Exception.Message
     }
 
-    $freeBytes = Get-Item $PVStore | Select-Object -ExpandProperty PSDrive | Select-Object -ExpandProperty Free
+    $freeBytes = Get-FreeSpace -Path $PVStore
 
     Get-ChildItem -Path $PVStore -Filter "*.vhd*" |
     ForEach-Object {

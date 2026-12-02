@@ -16,3 +16,4 @@ powershell-modules/publish/
 *.tar.gz
 *.tgz
 *.zip
+powershell-modules/TestResults/

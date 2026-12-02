@@ -36,6 +36,7 @@ else
 	MAIN_DIR = ./cmd/csi
 	CGO = CGO_ENABLED=0
 	PSMODULE_TARGET =
+	POWERSHELL = pwsh -NoProfile -NonInteractive
 
 endif
 COMMIT_HASH = $(shell git rev-parse --short HEAD)
@@ -184,6 +185,10 @@ endif
 test: $(TEST_TARGETS) ## Test components approriate for OS this runs on
 	@go test -timeout 1m -v ./...
 
+
+.PHONY: test-powershell
+test-powershell: ## Lint (PSScriptAnalyzer) and test (Pester) the PowerShell module. Needs pwsh on Linux
+	@$(POWERSHELL) -File powershell-modules/Invoke-Tests.ps1
 
 temp/golangci-lint.ok: .golangci.yml $(SOURCE_FILES) $(LOGGING_FILES)
 	golangci-lint run --timeout 2m30s ./...

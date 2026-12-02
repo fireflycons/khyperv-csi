@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+A CSI driver that provides Kubernetes persistent volumes as Hyper-V VHDX disks, for clusters whose Linux VMs run on a single Hyper-V server. It is a dev/test tool, not production-ready.
+
+## Architecture
+
+There are two binaries from one Go module (`github.com/fireflycons/hypervcsi`), separated by build tags:
+
+- **`khypervprovider.exe`** (`//go:build windows`, `cmd/khypervprovider`)
+  - A Windows service that serves a gin REST API, secured by an API key header (`X-Api-Key`).
+  - It executes cmdlets from the embedded PowerShell module `powershell-modules/khyperv-csi` through a single long-lived shell (`internal/windows/powershell`, which wraps `fireflycons/go-powershell`). Calls are serialised by the shell's mutex.
+  - Request flow: `controller/routes.go` (HTTP handlers) → `controller/*.go` → `vhd/*.go` (build `powershell.Cmdlet`) → PowerShell module functions. Module functions are prefixed `PV`, e.g. `Get-PVDisk`, which is defined as `Get-Disk` in the module.
+- **`hyperv-csi-plugin`** (`//go:build linux`, `cmd/csi`)
+  - The in-cluster CSI driver, adapted from DigitalOcean's `csi-digitalocean`. It's in `internal/linux/driver`.
+  - Controller mode is enabled when an API key is set. It calls the REST service via `internal/hyperv` (the client).
+  - Node mode mounts disks found at `/dev/disk/by-id/scsi-3<wwn>`, which is derived from the VHD DiskIdentifier (`hypervDiskByID` in `node.go`).
+  - Both modes read the VM name and ID from Hyper-V KVP (`internal/linux/kvp`, `/var/lib/hyperv/.kvp_pool_*`). The VM ID is the CSI node ID.
+- Shared code: `internal/models`, which includes `rest/` for API types, plus `internal/common`, `internal/constants` and `cmd/shared` (the `gendoc` and `sysinfo` subcommands).
+- Deployment:
+  - `chart/` is the Helm chart: a controller StatefulSet, a node DaemonSet, the CSIDriver object and StorageClasses.
+  - `docker/Dockerfile` is the Alpine image for the Linux binary.
+
+### Error-code convention (end to end)
+1. PowerShell functions throw `"<GRPC_CODE> : message"`, e.g. `NOT_FOUND : …`.
+2. `powershell.extractCsiErrorCode` parses the code into a `RunnerError`, which converts to a `*rest.Error` through `errors.As`.
+3. `controller/routes.go` `codeLookup` maps the gRPC code to an HTTP status.
+4. The client `apiCall` decodes `rest.Error`.
+5. `driver.processErrorReturn` turns it into `status.Error`.
+
+Keep all five places consistent when adding error cases.
+
+### Server/client contract
+The REST response types are defined separately on each side: server handlers return `internal/models` or `rest` types, and the client decodes `rest` types. Client tests mock HTTP using the client's own types, so a contract mismatch can't be caught there. Check JSON field names on both sides when changing a response.
+
+## Commands
+
+Run everything through the Makefile; `make help` lists the targets.
+
+- `make test`: runs the tests for the host OS only. Windows-tagged packages (`cmd/khypervprovider`, `internal/windows/...`) are tested only on Windows, which in practice means the CI `windows-service` job. Those tests run the real PowerShell module.
+- `make lint`: runs golangci-lint (config in `.golangci.yml`). On Linux you can also lint the Windows code with `GOOS=windows golangci-lint run ./internal/...`.
+- `make test-powershell` (or `pwsh -File powershell-modules/Invoke-Tests.ps1`): runs PSScriptAnalyzer, then the Pester unit tests for the PowerShell module. Hyper-V is mocked, so it runs on Linux too. See [powershell-modules/README.md](powershell-modules/README.md) for how the stubs and fake work. CI runs it under pwsh on Linux and Windows, and under Windows PowerShell 5.1.
+- `make executable`: builds the binary for the host OS.
+- `make powershell` (Windows only): packs the module into `cmd/khypervprovider/psmodule/khyperv-csi.<ver>.nupkg`, which is embedded with `go:embed`. The file is gitignored, so `GOOS=windows go vet ./cmd/...` fails on Linux unless it is present.
+- `make swagger`: regenerates `internal/windows/swaggerui` from the swag annotations in `controller/routes.go`.
+- `make mocks`: runs mockery (config in `.mockery.yml`), which generates `mocks_test.go` in each package.
+- `make image`, `make install-csi`: build the image and install into the current kube context.
+- Check chart changes with: `helm lint --set controller.apiKey=x --set controller.serviceUrl=http://x chart`.
+- After changing CLI flags or help text, regenerate `docs/` with each binary's `gendoc` subcommand.
+
+## Conventions
+
+- Commit subjects: `(fix): …`, `(feat): …`, `(chore): …`. Add `NO_CI` to skip CI for doc-only changes (see `zbuild/workflow/precheck.sh`).
+- Tests use testify suites (`suite_test.go` in each package).
+- All PowerShell (module, tests, build scripts) must stay **Windows PowerShell 5.1 compatible**, because the service falls back to `powershell.exe` when `pwsh` isn't installed. That means no `??`, `?.`, ternary operator, `&&`/`||`, three-argument `Join-Path` or `-AsHashtable`, and ASCII-only files. PSScriptAnalyzer (`PSUseCompatibleSyntax`) checks this.
+- Pester tests for known, not-yet-fixed bugs are tagged `KnownBug` and skipped. Unskip them in the fixing change.
+- Lint suppressions use `//nolint:<linter> // reason`.
+- The version comes from `_VERSION .txt`. The filename contains a space; it is read by `zbuild/workflow/gh-funcs.ps1`.
+- Releases come from `v*.*.*` tags (`.github/workflows/release.yml`). They build both binaries, push `fireflycons/hyperv-csi-plugin:<ver>` and package the chart.

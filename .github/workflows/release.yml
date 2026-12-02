@@ -12,7 +12,20 @@ permissions:
   actions: read
 
 jobs:
+  # Gate the release on the PowerShell module tests, under Windows PowerShell 5.1
+  # (the oldest PowerShell the service may run with).
+  powershell-module:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Lint and test
+        shell: powershell
+        run: ./powershell-modules/Invoke-Tests.ps1 -InstallDependencies
+
   windows-service:
+    needs: powershell-module
     runs-on: windows-2022
     env:
       GO111MODULE: "on"
