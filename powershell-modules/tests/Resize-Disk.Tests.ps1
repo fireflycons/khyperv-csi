@@ -6,7 +6,12 @@ BeforeAll {
             [string]$Message,
             [int]$HResult
         )
-        New-Object Microsoft.HyperV.PowerShell.VirtualizationException -ArgumentList $Message, $HResult
+        # On a Windows runner the real Hyper-V type is loaded instead of the
+        # stand-in from HyperVStubs, so use only the message constructor and set
+        # the protected HResult setter through reflection.
+        $exception = New-Object Microsoft.HyperV.PowerShell.VirtualizationException -ArgumentList $Message
+        [Exception].GetProperty('HResult').GetSetMethod($true).Invoke($exception, @($HResult)) | Out-Null
+        $exception
     }
 }
 
