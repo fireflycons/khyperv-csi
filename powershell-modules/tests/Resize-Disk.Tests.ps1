@@ -2,14 +2,20 @@ BeforeAll {
     . (Join-Path (Join-Path $PSScriptRoot 'TestHelpers') 'TestSetup.ps1')
 
     function New-VirtualizationException {
-        param (
-            [string]$Message,
-            [int]$HResult
-        )
+        param ([int]$HResult)
         # On a Windows runner the real Hyper-V type is loaded instead of the
-        # stand-in from HyperVStubs, so use only the message constructor and set
-        # the protected HResult setter through reflection.
-        $exception = New-Object Microsoft.HyperV.PowerShell.VirtualizationException -ArgumentList $Message
+        # stand-in from HyperVStubs, and it has no public constructor. Create it
+        # without running a constructor and set the protected HResult setter
+        # through reflection. Resize-Disk reads only HResult and Message.
+        # RuntimeHelpers.GetUninitializedObject needs .NET 5+; FormatterServices
+        # covers .NET Framework (Windows PowerShell 5.1).
+        $type = [Microsoft.HyperV.PowerShell.VirtualizationException]
+        if ([System.Runtime.CompilerServices.RuntimeHelpers].GetMethod('GetUninitializedObject')) {
+            $exception = [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject($type)
+        }
+        else {
+            $exception = [System.Runtime.Serialization.FormatterServices]::GetUninitializedObject($type)
+        }
         [Exception].GetProperty('HResult').GetSetMethod($true).Invoke($exception, @($HResult)) | Out-Null
         $exception
     }
@@ -75,7 +81,7 @@ Describe 'Resize-PVDisk' {
     Context 'Resize-VHD failures' {
 
         It 'maps HRESULT <Name> to <Code>' -TestCases $hresultCases {
-            $exception = New-VirtualizationException -Message 'resize failed' -HResult $HResult
+            $exception = New-VirtualizationException -HResult $HResult
             Mock -ModuleName khyperv-csi Resize-VHD { throw $exception }
 
             { Resize-PVDisk -PVStore $store -Id $disk.DiskIdentifier -Size 2GB } |

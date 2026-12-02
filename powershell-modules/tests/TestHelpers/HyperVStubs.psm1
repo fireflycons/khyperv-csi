@@ -14,15 +14,15 @@
 # Resize-Disk catches [Microsoft.HyperV.PowerShell.VirtualizationException].
 # Without the Hyper-V assembly that type does not exist, and PowerShell fails
 # with "Unable to find type" when it evaluates the catch clause. Define a
-# stand-in that tests can throw. It has only a message constructor, like the
-# real type, so tests set HResult the same way for both (see Resize-Disk tests).
+# stand-in that tests can throw. Like the real type, it has no public
+# constructor, so tests build both the same way (see Resize-Disk tests).
 if (-not ('Microsoft.HyperV.PowerShell.VirtualizationException' -as [type])) {
     Add-Type -TypeDefinition @'
 namespace Microsoft.HyperV.PowerShell
 {
     public class VirtualizationException : System.Exception
     {
-        public VirtualizationException(string message) : base(message)
+        private VirtualizationException()
         {
         }
     }
