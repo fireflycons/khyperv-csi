@@ -36,9 +36,7 @@ Describe 'Get-PVVirtualMachines' {
         $first.Generation | Should -Be 2
     }
 
-    # Known bug, fixed by plan step 9: a stray unary + turns the whole message,
-    # including the INTERNAL code, into a type conversion error.
-    It 'throws INTERNAL with the original error message' -Tag 'KnownBug' -Skip {
+    It 'throws INTERNAL with the original error message' {
         Mock -ModuleName khyperv-csi Get-VM { throw 'service unavailable' }
 
         { Get-PVVirtualMachines } | Should -Throw -ExpectedMessage 'INTERNAL :*service unavailable*'
