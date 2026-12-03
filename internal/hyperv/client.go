@@ -165,7 +165,7 @@ func (c client) ListVms(ctx context.Context) (*rest.ListVMResponse, error) {
 func (c client) GetVm(ctx context.Context, nodeId string) (*rest.GetVMResponse, error) {
 
 	target := c.addr.ResolveReference(&url.URL{
-		Path: "vms",
+		Path: "vm",
 		RawQuery: url.Values{
 			"id": {nodeId},
 		}.Encode(),
