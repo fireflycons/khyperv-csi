@@ -57,8 +57,7 @@ The without arguments form is intended to be invoked by the Windows service cont
 			return errors.New("this is the Windows service entrypoint - it can only be called by Start Service")
 		}
 
-		runService(constants.ServiceName, false)
-		return nil
+		return runService(constants.ServiceName, false)
 	},
 }
 
@@ -74,7 +73,7 @@ func Execute() {
 func init() {
 
 	rootCmd.Flags().Uint32Var(&portFlag, "port", constants.DefaultServicePort, "Port services listens on")
-	rootCmd.Flags().StringVar(&apiKeyFlag, "api-key", "", "API key to assert on REST interface")
+	rootCmd.Flags().StringVar(&apiKeyFlag, "api-key", "", "API key to assert on REST interface. Omit to read it from the file the installer writes.")
 	rootCmd.Flags().StringVar(&certFlag, "cert", "", "Certificate to use for HTTPS serving")
 	rootCmd.Flags().StringVar(&keyFlag, "key", "", "Key to use for HTTPS serving")
 	rootCmd.Flags().StringVar(&pvDirectoryFlag, "directory", "", "Directory to store PV disks in. Omit to have the service choose.")

@@ -35,6 +35,7 @@ import (
 // Implements Handler interface in golang.org/x/sys/windows/svc
 type hyperVService struct {
 	controller controller.ControllerServer
+	apiKey     string
 }
 
 func (s *hyperVService) Logger() *logrus.Logger {
@@ -86,11 +87,8 @@ func (s *hyperVService) Execute(_ []string, requests <-chan svc.ChangeRequest, c
 	return ssec, errno
 }
 
-func runService(name string, isDebug bool) {
-	var (
-		logger *logrus.Logger
-		err    error
-	)
+func runService(name string, isDebug bool) error {
+	var logger *logrus.Logger
 
 	if isDebug {
 		logger = logging.NewDebug()
@@ -105,23 +103,40 @@ func runService(name string, isDebug bool) {
 		run = debug.Run
 	}
 
+	var apiKey string
+
+	keyFile, err := apiKeyFilePath()
+	if err == nil {
+		apiKey, err = loadApiKey(apiKeyFlag, keyFile)
+	}
+
+	if err != nil {
+		err = fmt.Errorf("%s service cannot start: %w", name, err)
+		logger.Error(err.Error())
+		return err
+	}
+
 	cntrl, err := controller.NewController(logger, pvDirectoryFlag)
 
 	if err != nil {
-		logger.Error(fmt.Sprintf("%s service failed: %v", name, err))
-		return
+		err = fmt.Errorf("%s service failed: %w", name, err)
+		logger.Error(err.Error())
+		return err
 	}
 	err = run(
 		name,
 		&hyperVService{
 			controller: cntrl,
+			apiKey:     apiKey,
 		},
 	)
 	if err != nil {
-		logger.Error(fmt.Sprintf("%s service failed: %v", name, err))
-		return
+		err = fmt.Errorf("%s service failed: %w", name, err)
+		logger.Error(err.Error())
+		return err
 	}
 	logger.Info(fmt.Sprintf("%s service stopped", name))
+	return nil
 }
 
 func (s *hyperVService) serve(ctx context.Context, changes chan<- svc.Status, cancel context.CancelFunc) {
@@ -153,7 +168,7 @@ func (s *hyperVService) serve(ctx context.Context, changes chan<- svc.Status, ca
 func (s *hyperVService) runServer(changes chan<- svc.Status, cancel context.CancelFunc) *http.Server {
 
 	router := gin.New()
-	router.Use(apiKeyMiddleware(s.Logger(), apiKeyFlag), gin.Recovery())
+	router.Use(apiKeyMiddleware(s.Logger(), s.apiKey), gin.Recovery())
 
 	// Add Swagger
 	swaggerui.SwaggerInfo.BasePath = "/"

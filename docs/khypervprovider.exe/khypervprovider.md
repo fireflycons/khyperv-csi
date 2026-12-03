@@ -14,7 +14,7 @@ khypervprovider [flags]
 ### Options
 
 ```
-      --api-key string     API key to assert on REST interface
+      --api-key string     API key to assert on REST interface. Omit to read it from the file the installer writes.
       --cert string        Certificate to use for HTTPS serving
       --directory string   Directory to store PV disks in. Omit to have the service choose.
   -h, --help               help for khypervprovider

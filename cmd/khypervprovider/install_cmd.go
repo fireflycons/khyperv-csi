@@ -146,14 +146,22 @@ func doInstall() error { //nolint:gocyclo // not worth splitting up
 		return fmt.Errorf("service %s already exists", constants.ServiceName)
 	}
 
-	// Generate a random API key
+	// Generate a random API key. It goes in a file only SYSTEM and
+	// Administrators can read, not on the service command line, which any
+	// local user can see.
 	apiKey := uuid.NewString()
 
-	serviceArgs = append(
-		serviceArgs, []string{
-			"--api-key",
-			apiKey,
-		}...)
+	keyFile, err := apiKeyFilePath()
+	if err != nil {
+		return err
+	}
+
+	//nolint:govet // intentional redeclaration of err
+	if err := writeApiKeyFile(keyFile, apiKey); err != nil {
+		return err
+	}
+
+	psmodule.InstallLog.Printf("API key written to %s", keyFile)
 
 	if portFlag != constants.DefaultServicePort {
 		serviceArgs = append(

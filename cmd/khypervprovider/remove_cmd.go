@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
@@ -105,6 +107,15 @@ func doRemove() error {
 	// remove eventlog
 	if err := eventlog.Remove(constants.ServiceName); err != nil {
 		psmodule.InstallLog.Printf("Cannot remove eventlog: %v", err)
+	}
+
+	// remove API key file and its directory
+	if keyFile, err := apiKeyFilePath(); err != nil {
+		psmodule.InstallLog.Printf("Cannot remove API key file: %v", err)
+	} else if err := os.RemoveAll(filepath.Dir(keyFile)); err != nil {
+		psmodule.InstallLog.Printf("Cannot remove API key file: %v", err)
+	} else {
+		psmodule.InstallLog.Println("API key file removed")
 	}
 
 	// remove module

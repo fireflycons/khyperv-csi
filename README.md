@@ -32,6 +32,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 * This should not be considered a production ready solution. It is intended for use by dev/test clusters running on a single Hyper-V server.
 * The REST API may be served over HTTP, or HTTPS with either a self-signed or a provided certificate. If you choose self-signed, the service installer will generate this for you.
 * The REST API is secured by a simple UUID API key, which is generated and displayed on the console when you install the Windows service, and should be passed to the Helm chart that installs the cluster components.
+* The installer stores the API key in `%ProgramData%\khypervprovider\apikey`, which only SYSTEM and Administrators can read. It is not put on the service's command line, where any local user could see it.
 
 ## Requirements
 
@@ -73,6 +74,10 @@ Installation artifacts are as follows
 Unless you have specified a directory in which to store VHD files with `--directory`, when the service first starts, it will examine all local disks and pick the one with the most free space on which to store persistent volume disks. It will create a directory `Kubernetes Persistent Volumes` at the root of this disk. Volume provisioning will fail when the free space on the disk where the volume store has been created drops below 5GB. If specifying your own directory, it is advisable to pick one that is not the same directory being used by Hyper-V to store other VHDs, such as those created when you provisioned your cluster.
 
 When the installation completes it will print the API key and the URL of the REST endpoint both of which will be required when installing the in-cluster provisioner.
+
+The API key is stored in `%ProgramData%\khypervprovider\apikey`, readable only by SYSTEM and Administrators. If you lose the key, an administrator can read it from there. `khypervprovider remove` deletes the file.
+
+Services installed by earlier versions have the key on the service command line (`--api-key`), where any local user can read it with `sc qc khypervprovider`. They keep working, as the service still accepts `--api-key`. To move the key into the protected file, run `khypervprovider remove`, then `install` again. This generates a new key, so update the `controller.apiKey` value of the Helm release to match.
 
 You can verify the operation of the service by browsing its Swagger UI. Take the endpoint URL printed by the installation and paste to your browser.
 

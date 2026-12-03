@@ -24,6 +24,8 @@ THE SOFTWARE.
 package main
 
 import (
+	"log"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/spf13/cobra"
 )
@@ -45,5 +47,7 @@ func init() {
 
 func executeDebug(*cobra.Command, []string) {
 
-	runService(constants.ServiceName, true)
+	if err := runService(constants.ServiceName, true); err != nil {
+		log.Fatal(err)
+	}
 }
