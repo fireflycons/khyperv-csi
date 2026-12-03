@@ -18,6 +18,7 @@ import (
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
 )
 
 const (
@@ -281,14 +282,7 @@ func apiCall[T *Q, Q any](ctx context.Context, c client, operation string, targe
 	}
 
 	if httpResponse.StatusCode >= http.StatusBadRequest {
-
-		errorObj := &rest.Error{}
-
-		if err := json.Unmarshal(bodyData, errorObj); err != nil {
-			return nil, fmt.Errorf("%s: error unmarshaling error response: %w", operation, err)
-		}
-
-		return nil, errorObj
+		return nil, errorFromResponse(operation, httpResponse.StatusCode, bodyData)
 	}
 
 	var q Q
@@ -302,6 +296,59 @@ func apiCall[T *Q, Q any](ctx context.Context, c client, operation string, targe
 	}
 
 	return apiResponse, nil
+}
+
+// maxErrorBodyInMessage is how much of a non-JSON error body is quoted in the error message.
+const maxErrorBodyInMessage = 256
+
+// statusToCode maps the HTTP status of an error response that does not carry a
+// rest.Error body to a gRPC code. It is the reverse of the server's codeLookup.
+//
+// 404 is deliberately absent: the service always sends a rest.Error body with its
+// own NotFound errors, so a bare 404 means the route does not exist (for example a
+// client/server version mismatch). Reporting that as NotFound would let the CO treat
+// a volume as deleted or detached when it is not.
+var statusToCode = map[int]codes.Code{
+	http.StatusBadRequest:         codes.InvalidArgument,
+	http.StatusUnauthorized:       codes.Unauthenticated,
+	http.StatusForbidden:          codes.PermissionDenied,
+	http.StatusConflict:           codes.AlreadyExists,
+	http.StatusPreconditionFailed: codes.FailedPrecondition,
+	http.StatusNotImplemented:     codes.Unimplemented,
+	http.StatusServiceUnavailable: codes.Unavailable,
+	http.StatusGatewayTimeout:     codes.DeadlineExceeded,
+}
+
+// errorFromResponse builds the error for an HTTP error response. The service sends a
+// rest.Error body; anything else (a proxy or router error page, an empty body, or a body
+// whose code is OK) is mapped from the HTTP status, so it is never mistaken for success.
+func errorFromResponse(operation string, statusCode int, body []byte) *rest.Error {
+
+	errorObj := &rest.Error{}
+
+	if err := json.Unmarshal(body, errorObj); err == nil && errorObj.Code != codes.OK {
+		return errorObj
+	}
+
+	code, ok := statusToCode[statusCode]
+	if !ok {
+		code = codes.Internal
+	}
+
+	detail := errorObj.Message
+	if detail == "" {
+		detail = strings.TrimSpace(string(body))
+		if len(detail) > maxErrorBodyInMessage {
+			detail = detail[:maxErrorBodyInMessage] + "..."
+		}
+	}
+
+	message := fmt.Sprintf("%s: HTTP %d %s", operation, statusCode, http.StatusText(statusCode))
+	if detail != "" {
+		message += ": " + detail
+	}
+
+	return rest.NewError(code, message)
 }
 
 func requestToCurl(req *http.Request) string {
