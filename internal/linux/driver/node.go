@@ -76,6 +76,10 @@ func (d *Driver) NodeStageVolume(ctx context.Context, req *csi.NodeStageVolumeRe
 		return nil, status.Error(codes.InvalidArgument, "NodeStageVolume Volume Capability must be provided")
 	}
 
+	if req.VolumeCapability.GetBlock() == nil && req.VolumeCapability.GetMount() == nil {
+		return nil, status.Error(codes.InvalidArgument, "NodeStageVolume Volume Capability must have an access type of mount or block")
+	}
+
 	log := d.log.WithFields(logrus.Fields{
 		"volume_id":           req.VolumeId,
 		"staging_target_path": req.StagingTargetPath,

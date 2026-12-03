@@ -211,6 +211,10 @@ func (d *Driver) ControllerExpandVolume(ctx context.Context, req *csi.Controller
 		return nil, err
 	}
 
+	if req.CapacityRange == nil {
+		return nil, status.Error(codes.InvalidArgument, "ControllerExpandVolume Capacity Range must be provided")
+	}
+
 	log := d.log.WithFields(logrus.Fields{
 		"volume_id":       req.VolumeId,
 		"method":          "controller_expand_volume",
@@ -261,11 +265,11 @@ func (d *Driver) ControllerExpandVolume(ctx context.Context, req *csi.Controller
 // ValidateVolumeCapabilities checks whether the volume capabilities requested are supported.
 func (d *Driver) ValidateVolumeCapabilities(ctx context.Context, req *csi.ValidateVolumeCapabilitiesRequest) (*csi.ValidateVolumeCapabilitiesResponse, error) {
 
-	if err := validateIds("ControllerUnpublishVolume", volumeIdentifier(req.VolumeId)); err != nil {
+	if err := validateIds("ValidateVolumeCapabilities", volumeIdentifier(req.VolumeId)); err != nil {
 		return nil, err
 	}
 
-	if req.VolumeCapabilities == nil {
+	if len(req.VolumeCapabilities) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "ValidateVolumeCapabilities Volume Capabilities must be provided")
 	}
 
@@ -284,14 +288,20 @@ func (d *Driver) ValidateVolumeCapabilities(ctx context.Context, req *csi.Valida
 		return nil, processErrorReturn(err, log, "get volume")
 	}
 
-	// Since we don't have topology constraints, then because it exists, it's valid
+	if violations := validateCapabilities(req.VolumeCapabilities); len(violations) > 0 {
+		msg := strings.Join(violations, ", ")
+		log.WithField("violations", msg).Info("unsupported capabilities")
+		return &csi.ValidateVolumeCapabilitiesResponse{
+			Message: msg,
+		}, nil
+	}
+
+	// There are no topology constraints, so a volume that exists supports every capability that passes validation
 	resp := &csi.ValidateVolumeCapabilitiesResponse{
 		Confirmed: &csi.ValidateVolumeCapabilitiesResponse_Confirmed{
-			VolumeCapabilities: []*csi.VolumeCapability{
-				{
-					AccessMode: supportedAccessMode,
-				},
-			},
+			VolumeContext:      req.VolumeContext,
+			VolumeCapabilities: req.VolumeCapabilities,
+			Parameters:         req.Parameters,
 		},
 	}
 

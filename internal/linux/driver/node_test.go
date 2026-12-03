@@ -3,11 +3,40 @@
 package driver
 
 import (
+	"context"
+	"io"
 	"path/filepath"
 	"testing"
 
+	"github.com/container-storage-interface/spec/lib/go/csi"
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
+
+func (s *driverTestSuite) TestNodeStageVolumeRequiresAccessType() {
+	logger := logrus.New()
+	logger.Out = io.Discard
+
+	d := &Driver{
+		log:                   logger.WithField("test", true),
+		mounter:               &fakeMounter{mounted: map[string]string{}},
+		publishInfoVolumeName: DefaultDriverName + "/volume-name",
+	}
+
+	_, err := d.NodeStageVolume(context.Background(), &csi.NodeStageVolumeRequest{
+		VolumeId:          "53B8F8D8-38B2-4479-8CA5-842C2CD44861",
+		StagingTargetPath: "/tmp/staging",
+		PublishContext:    map[string]string{d.publishInfoVolumeName: "pvc-test"},
+		VolumeCapability: &csi.VolumeCapability{
+			AccessMode: supportedAccessMode,
+		},
+	})
+
+	s.Require().Equal(codes.InvalidArgument, status.Code(err))
+	s.Require().Contains(err.Error(), "access type")
+}
 
 func TestHypervDiskByID(t *testing.T) {
 
