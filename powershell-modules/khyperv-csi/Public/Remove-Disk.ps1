@@ -36,18 +36,12 @@ function Remove-Disk {
         'ByPath' { $Path }
 
         'ByID' {
-            Get-ChildItem -Path $PVStore -Filter "*.vhd*" |
-                Where-Object {
-                    $_.Name -ilike "*${Id}.vhd*"
-                } |
+            Find-DiskFile -PVStore $PVStore -Id $Id |
                 Select-Object -ExpandProperty FullName
         }
 
         'ByName' {
-            Get-ChildItem -Path $PVStore -Filter "*.vhd*" |
-                Where-Object {
-                    $_.Name.StartsWith($Name+";")
-                } |
+            Find-DiskFile -PVStore $PVStore -Name $Name |
                 Select-Object -ExpandProperty FullName
         }
     }
@@ -68,10 +62,15 @@ function Remove-Disk {
         throw "FAILED_PRECONDITION : Disk is attached"
     }
 
-    # Long route
+    # Long route: find attachments to VMs that are not running.
+    # When removing by path, the store is the directory holding the disk.
+    if ($PSCmdlet.ParameterSetName -eq 'ByPath') {
+        $PVStore = Split-Path -Path $fullPath -Parent
+    }
+
     $allDisks = Get-DisksImpl -PVStore $PVStore
 
-    if ($allDisks.VHDs | Where-Object { $Id -eq $_.DiskIdentifier -and  $null -ne $_.Host}) {
+    if ($allDisks.VHDs | Where-Object { $_.DiskIdentifier -eq $vhd.DiskIdentifier -and $null -ne $_.Host }) {
         throw "FAILED_PRECONDITION : Disk is attached"
     }
 

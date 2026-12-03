@@ -33,6 +33,11 @@ Describe 'Get-PVDisk' {
             { Get-PVDisk -PVStore $store -Id ([guid]::NewGuid().ToString()) -AsJson } |
                 Should -Throw -ExpectedMessage 'NOT_FOUND :*'
         }
+
+        It 'throws NOT_FOUND for a wildcard ID' {
+            { Get-PVDisk -PVStore $store -Id '*' -AsJson } |
+                Should -Throw -ExpectedMessage 'NOT_FOUND :*'
+        }
     }
 
     Context 'By name' {
@@ -57,6 +62,11 @@ Describe 'Get-PVDisk' {
 
         It 'does not match a disk whose name merely starts with the requested name' {
             { Get-PVDisk -PVStore $store -Name 'pvc' -AsJson } |
+                Should -Throw -ExpectedMessage 'NOT_FOUND :*'
+        }
+
+        It 'throws NOT_FOUND for a wildcard name' {
+            { Get-PVDisk -PVStore $store -Name 'pvc-*' -AsJson } |
                 Should -Throw -ExpectedMessage 'NOT_FOUND :*'
         }
     }

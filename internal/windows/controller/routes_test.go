@@ -1,0 +1,135 @@
+//go:build windows
+
+package controller
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/mock"
+	"google.golang.org/grpc/codes"
+)
+
+// newRouteTestRouter registers the handlers on the same routes as the service.
+// The mock shell has no Execute expectations, so a request that reaches
+// PowerShell fails the test.
+func (s *ControllerTestSuite) newRouteTestRouter() *gin.Engine {
+	gin.SetMode(gin.TestMode)
+
+	router := gin.New()
+	router.GET("/volume/:name", s.server.HandleGetVolume)
+	router.POST("/volume/:name/size/:size", s.server.HandleCreateVolume)
+	router.DELETE("/volume/:id", s.server.HandleDeleteVolume)
+	router.PUT("/volume/:id/size/:size", s.server.HandleExpandVolume)
+	router.PUT("/attachment/:nodeid/volume/:volid", s.server.HandlePublishVolume)
+	router.DELETE("/attachment/:nodeid/volume/:volid", s.server.HandleUnpublishVolume)
+	router.GET("/vm", s.server.HandleGetVM)
+
+	return router
+}
+
+func (s *ControllerTestSuite) TestInvalidIdentifiersAreRejected() {
+
+	const validID = "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+	// Values that must never reach PowerShell. Each is escaped into the URL below.
+	badIDs := []string{
+		"*",
+		"$(calc)",
+		"x'; calc; '",
+		"pvc-1",
+		validID + "*",
+		"0f8fad5b-d9cb-469f-a165-70867728950",
+	}
+
+	badNames := []string{
+		"*",
+		"pvc-*",
+		"$(calc)",
+		"x'; calc; '",
+		"a;b",
+		"a b",
+		"[p]vc",
+		"pvc’",
+	}
+
+	type request struct {
+		method string
+		path   string
+	}
+
+	var requests []request
+
+	for _, id := range badIDs {
+		e := url.PathEscape(id)
+		requests = append(requests,
+			request{http.MethodDelete, "/volume/" + e},
+			request{http.MethodPut, "/volume/" + e + "/size/1024"},
+			request{http.MethodPut, "/attachment/" + e + "/volume/" + validID},
+			request{http.MethodPut, "/attachment/" + validID + "/volume/" + e},
+			request{http.MethodDelete, "/attachment/" + e + "/volume/" + validID},
+			request{http.MethodDelete, "/attachment/" + validID + "/volume/" + e},
+			request{http.MethodGet, "/vm?id=" + url.QueryEscape(id)},
+		)
+	}
+
+	for _, name := range badNames {
+		e := url.PathEscape(name)
+		requests = append(requests,
+			request{http.MethodGet, "/volume/" + e},
+			request{http.MethodPost, "/volume/" + e + "/size/1024"},
+		)
+	}
+
+	requests = append(requests, request{http.MethodGet, "/vm"})
+
+	router := s.newRouteTestRouter()
+
+	for _, r := range requests {
+		s.Run(r.method+" "+r.path, func() {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(r.method, r.path, http.NoBody))
+
+			s.Require().Equal(http.StatusBadRequest, rec.Code, rec.Body.String())
+
+			var body rest.Error
+			s.Require().NoError(json.NewDecoder(strings.NewReader(rec.Body.String())).Decode(&body))
+			s.Require().Equal(codes.InvalidArgument, body.Code)
+		})
+	}
+}
+
+func (s *ControllerTestSuite) TestValidIdentifiersAreAccepted() {
+
+	const (
+		volID  = "0F8FAD5B-D9CB-469F-A165-70867728950E"
+		nodeID = "{7c9e6679-7425-40de-944b-e07fc1f90ae7}"
+	)
+
+	router := s.newRouteTestRouter()
+
+	for _, r := range []struct {
+		method string
+		path   string
+		calls  int // PowerShell calls the handler makes
+	}{
+		{http.MethodDelete, "/volume/" + volID, 1},
+		// Attach and detach look up the disk first.
+		{http.MethodPut, "/attachment/" + url.PathEscape(nodeID) + "/volume/" + volID, 2},
+		{http.MethodDelete, "/attachment/" + url.PathEscape(nodeID) + "/volume/" + volID, 2},
+	} {
+		s.Run(r.method+" "+r.path, func() {
+			s.shell.EXPECT().Execute(mock.Anything).Return("", "", nil).Times(r.calls)
+
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(r.method, r.path, http.NoBody))
+
+			s.Require().Equal(http.StatusNoContent, rec.Code, rec.Body.String())
+		})
+	}
+}

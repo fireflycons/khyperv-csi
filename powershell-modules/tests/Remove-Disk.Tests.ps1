@@ -23,9 +23,7 @@ Describe 'Remove-PVDisk' {
         Test-Path -LiteralPath $disk.Path | Should -BeFalse
     }
 
-    # Known bug, fixed by plan step 3: the ByPath parameter set passes an empty
-    # PVStore to Get-DisksImpl, which fails parameter binding.
-    It 'deletes the disk file by path' -Tag 'KnownBug' -Skip {
+    It 'deletes the disk file by path' {
         Remove-PVDisk -Path $disk.Path
 
         Test-Path -LiteralPath $disk.Path | Should -BeFalse
@@ -68,21 +66,40 @@ Describe 'Remove-PVDisk' {
             Should -Throw -ExpectedMessage 'INTERNAL :*'
     }
 
-    # Known bug, fixed by plan step 3: the ID is used in a -ilike wildcard match,
-    # so '*' matches every disk and deletes it when it is the only one.
-    It 'does not treat the ID as a wildcard' -Tag 'KnownBug' -Skip {
+    It 'does not treat the ID as a wildcard' {
         { Remove-PVDisk -PVStore $store -Id '*' } | Should -Not -Throw
 
         Test-Path -LiteralPath $disk.Path | Should -BeTrue
     }
 
-    # Known bug, fixed by plan step 3: the attached check for VMs that are off
-    # compares against $Id, which is empty when removing by name or path.
-    It 'throws FAILED_PRECONDITION by name when attached to a VM that is off' -Tag 'KnownBug' -Skip {
+    It 'throws FAILED_PRECONDITION by name when attached to a VM that is off' {
         FakeHyperV\Add-FakeVM -Name 'node-1' -State Off | Out-Null
         FakeHyperV\Add-FakeAttachment -VMName 'node-1' -Path $disk.Path | Out-Null
 
         { Remove-PVDisk -PVStore $store -Name 'pvc-1' } |
             Should -Throw -ExpectedMessage 'FAILED_PRECONDITION :*'
+    }
+
+    It 'throws FAILED_PRECONDITION by path when attached to a VM that is off' {
+        FakeHyperV\Add-FakeVM -Name 'node-1' -State Off | Out-Null
+        FakeHyperV\Add-FakeAttachment -VMName 'node-1' -Path $disk.Path | Out-Null
+
+        { Remove-PVDisk -Path $disk.Path } |
+            Should -Throw -ExpectedMessage 'FAILED_PRECONDITION :*'
+        Test-Path -LiteralPath $disk.Path | Should -BeTrue
+    }
+
+    It 'does not treat the name as a wildcard' {
+        { Remove-PVDisk -PVStore $store -Name '*' } | Should -Not -Throw
+
+        Test-Path -LiteralPath $disk.Path | Should -BeTrue
+    }
+
+    It 'does not match on part of the ID' {
+        $partialId = $disk.DiskIdentifier.Substring(9)
+
+        { Remove-PVDisk -PVStore $store -Id $partialId } | Should -Not -Throw
+
+        Test-Path -LiteralPath $disk.Path | Should -BeTrue
     }
 }

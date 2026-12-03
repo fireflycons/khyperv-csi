@@ -30,7 +30,7 @@ function Get-Disk {
     switch ($PSCmdlet.ParameterSetName) {
         'ByName' {
             try {
-                $vhd = Get-ChildItem -Path $PVStore -Filter "${Name};*.vhd*" | Get-VHD
+                $vhd = Find-DiskFile -PVStore $PVStore -Name $Name | Get-VHD
             }
             catch {
                 throw "INVALID_ARGUMENT : " + $_.Exception.Message
@@ -47,7 +47,7 @@ function Get-Disk {
         }
         'ById' {
             try {
-                $vhd = Get-ChildItem -Path $PVStore -Filter "*;${Id}.vhd*" | Get-VHD | Where-Object { $_.DiskIdentifier -eq $Id }
+                $vhd = Find-DiskFile -PVStore $PVStore -Id $Id | Get-VHD | Where-Object { $_.DiskIdentifier -eq $Id }
             }
             catch {
                 throw "INVALID_ARGUMENT : " + $_.Exception.Message

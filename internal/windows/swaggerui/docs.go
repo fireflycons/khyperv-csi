@@ -55,6 +55,12 @@ const docTemplate = `{
                     "204": {
                         "description": "No Content"
                     },
+                    "400": {
+                        "description": "Invalid arguments",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
                     "403": {
                         "description": "Access denied",
                         "schema": {
@@ -107,6 +113,12 @@ const docTemplate = `{
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Invalid arguments",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
                     },
                     "403": {
                         "description": "Access denied",
@@ -230,6 +242,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/rest.GetVMResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid arguments",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
                         }
                     },
                     "500": {
@@ -654,7 +672,8 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "capacityBytes": {
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int64"
                 },
                 "nodeExpansionRequired": {
                     "type": "boolean"
@@ -666,11 +685,13 @@ const docTemplate = `{
             "properties": {
                 "availableCapacity": {
                     "description": "AvailableCapacity is the available space in bytes\non the disk where the PV Store resides for creating\nnew persistent volumes.",
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int64"
                 },
                 "minimumVolumeSize": {
                     "description": "MinimumVolumeSize is the minimum size of a volume that can be provisioned.\nRequests for smaller volumes will result in a volume of this size being provisioned.",
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int64"
                 }
             }
         },

@@ -23,6 +23,65 @@ Describe 'Private functions' {
         }
     }
 
+    Context 'Find-DiskFile' {
+
+        BeforeEach {
+            $store = New-TestStore
+            $disk1 = Add-TestDisk -Store $store -Name 'pvc-1'
+            $disk10 = Add-TestDisk -Store $store -Name 'pvc-10'
+
+            # Files that are not disks in the store's naming format
+            $id = [guid]::NewGuid().ToString()
+            foreach ($stray in @("pvc-1;$id.vhdx.tmp", 'pvc-1;not-a-guid.vhdx', "$id.vhdx")) {
+                New-Item -ItemType File -Path (Join-Path $store $stray) | Out-Null
+            }
+
+            function Invoke-FindDiskFile {
+                param ([hashtable]$Arguments)
+                InModuleScope khyperv-csi -Parameters @{ Arguments = $Arguments } {
+                    param ($Arguments)
+                    Find-DiskFile @Arguments
+                }
+            }
+        }
+
+        It 'finds a disk by ID' {
+            $found = @(Invoke-FindDiskFile @{ PVStore = $store; Id = $disk1.DiskIdentifier })
+
+            $found.Count | Should -Be 1
+            $found[0].FullName | Should -Be $disk1.Path
+        }
+
+        It 'ignores case when matching the ID' {
+            $found = @(Invoke-FindDiskFile @{ PVStore = $store; Id = $disk1.DiskIdentifier.ToLowerInvariant() })
+
+            $found.Count | Should -Be 1
+        }
+
+        It 'finds a disk by exact name, not by prefix' {
+            $found = @(Invoke-FindDiskFile @{ PVStore = $store; Name = 'pvc-1' })
+
+            $found.Count | Should -Be 1
+            $found[0].FullName | Should -Be $disk1.Path
+        }
+
+        It 'does not match part of an ID' {
+            $found = @(Invoke-FindDiskFile @{ PVStore = $store; Id = $disk10.DiskIdentifier.Substring(9) })
+
+            $found.Count | Should -Be 0
+        }
+
+        It 'does not treat <Value> as a wildcard' -TestCases @(
+            @{ Value = '*' }
+            @{ Value = 'pvc-?' }
+            @{ Value = '[p]vc-1' }
+            @{ Value = 'pvc-1*' }
+        ) {
+            @(Invoke-FindDiskFile @{ PVStore = $store; Name = $Value }).Count | Should -Be 0
+            @(Invoke-FindDiskFile @{ PVStore = $store; Id = $Value }).Count | Should -Be 0
+        }
+    }
+
     Context 'Get-DriveStorePath' {
 
         It 'returns the store directory at the root of the drive' {

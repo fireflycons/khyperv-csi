@@ -10,7 +10,9 @@ import (
 	"strconv"
 
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 )
 
@@ -34,8 +36,7 @@ func (s *controllerServer) HandleCreateVolume(ctx *gin.Context) {
 
 	name := ctx.Param("name")
 
-	if name == "" {
-		abortInvalidArgument(ctx, "missing volume name")
+	if !requireName(ctx, name, "volume name") {
 		return
 	}
 
@@ -82,8 +83,8 @@ func (s *controllerServer) HandleGetVolume(ctx *gin.Context) {
 
 	name := ctx.Param("name")
 
-	if name == "" {
-		abortInvalidArgument(ctx, "missing volume name")
+	// A volume ID is a UUID, which is also a valid name.
+	if !requireName(ctx, name, "volume name or ID") {
 		return
 	}
 
@@ -109,8 +110,7 @@ func (s *controllerServer) HandleDeleteVolume(ctx *gin.Context) {
 
 	volId := ctx.Param("id")
 
-	if volId == "" {
-		abortInvalidArgument(ctx, "missing volume ID")
+	if !requireUUID(ctx, volId, "volume ID") {
 		return
 	}
 
@@ -202,12 +202,19 @@ func (s *controllerServer) HandleGetCapacity(ctx *gin.Context) {
 // @Accept			json
 // @Produce		json
 // @Success		204
+// @Failure		400	{object}	rest.Error	"Invalid arguments"
 // @Failure		403	{object}	rest.Error	"Access denied"
 // @Failure		500	{object}	rest.Error
 // @Router			/attachment/{nodeid}/volume/{volid} [put]
 func (s *controllerServer) HandlePublishVolume(ctx *gin.Context) {
 
-	err := s.PublishVolume(ctx.Param("volid"), ctx.Param("nodeid"))
+	volId, nodeId := ctx.Param("volid"), ctx.Param("nodeid")
+
+	if !requireUUID(ctx, nodeId, "node ID") || !requireUUID(ctx, volId, "volume ID") {
+		return
+	}
+
+	err := s.PublishVolume(volId, nodeId)
 	processResponse(ctx, nil, http.StatusNoContent, err)
 }
 
@@ -222,12 +229,19 @@ func (s *controllerServer) HandlePublishVolume(ctx *gin.Context) {
 // @Accept			json
 // @Produce		json
 // @Success		204
+// @Failure		400	{object}	rest.Error	"Invalid arguments"
 // @Failure		403	{object}	rest.Error	"Access denied"
 // @Failure		500	{object}	rest.Error
 // @Router			/attachment/{nodeid}/volume/{volid} [delete]
 func (s *controllerServer) HandleUnpublishVolume(ctx *gin.Context) {
 
-	err := s.UnpublishVolume(ctx.Param("volid"), ctx.Param("nodeid"))
+	volId, nodeId := ctx.Param("volid"), ctx.Param("nodeid")
+
+	if !requireUUID(ctx, nodeId, "node ID") || !requireUUID(ctx, volId, "volume ID") {
+		return
+	}
+
+	err := s.UnpublishVolume(volId, nodeId)
 	processResponse(ctx, nil, http.StatusNoContent, err)
 }
 
@@ -252,8 +266,7 @@ func (s *controllerServer) HandleExpandVolume(ctx *gin.Context) {
 
 	id := ctx.Param("id")
 
-	if id == "" {
-		abortInvalidArgument(ctx, "missing volume id")
+	if !requireUUID(ctx, id, "volume ID") {
 		return
 	}
 
@@ -333,14 +346,14 @@ func (s *controllerServer) HandleListVMs(ctx *gin.Context) {
 // @Accept			json
 // @Produce		json
 // @Success		200	{object}	rest.GetVMResponse
+// @Failure		400	{object}	rest.Error	"Invalid arguments"
 // @Failure		500	{object}	rest.Error
 // @Router			/vm [get]
 func (s *controllerServer) HandleGetVM(ctx *gin.Context) {
 
 	nodeId := ctx.Query("id")
 
-	if nodeId == "" {
-		abortInvalidArgument(ctx, "missing node ID")
+	if !requireUUID(ctx, nodeId, "node ID") {
 		return
 	}
 
@@ -360,6 +373,38 @@ func processResponse(ctx *gin.Context, response any, okStatus int, err error) {
 	} else {
 		ctx.Status(okStatus)
 	}
+}
+
+// requireName checks that value is a valid volume name. If not, it writes a
+// 400 response and returns false.
+func requireName(ctx *gin.Context, value, what string) bool {
+	if value == "" {
+		abortInvalidArgument(ctx, "missing "+what)
+		return false
+	}
+
+	if !vhd.IsValidName(value) {
+		abortInvalidArgument(ctx, fmt.Sprintf("invalid %s %q: only letters, digits, '.', '_' and '-' are allowed", what, value))
+		return false
+	}
+
+	return true
+}
+
+// requireUUID checks that value is a UUID. If not, it writes a 400 response
+// and returns false.
+func requireUUID(ctx *gin.Context, value, what string) bool {
+	if value == "" {
+		abortInvalidArgument(ctx, "missing "+what)
+		return false
+	}
+
+	if _, err := uuid.Parse(value); err != nil {
+		abortInvalidArgument(ctx, fmt.Sprintf("invalid %s %q: must be a UUID", what, value))
+		return false
+	}
+
+	return true
 }
 
 func abortInvalidArgument(ctx *gin.Context, message string) {
