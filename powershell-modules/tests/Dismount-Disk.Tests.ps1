@@ -35,7 +35,7 @@ Describe 'Dismount-PVDisk' {
         Dismount-PVDisk -VMId $vm.Id.ToString() -DiskPath $disk.Path
 
         Should -Invoke -ModuleName khyperv-csi Remove-VMHardDiskDrive -Times 1 -Exactly -ParameterFilter {
-            $ControllerNumber -eq 1 -and $ControllerLocation -eq 3
+            $VMHardDiskDrive.ControllerNumber -eq 1 -and $VMHardDiskDrive.ControllerLocation -eq 3
         }
         @(FakeHyperV\Get-FakeAttachment).Count | Should -Be 1
     }
@@ -46,9 +46,19 @@ Describe 'Dismount-PVDisk' {
         Should -Invoke -ModuleName khyperv-csi Remove-VMHardDiskDrive -Times 0 -Exactly
     }
 
-    # Known bug, fixed by plan step 10: CSI requires ControllerUnpublishVolume
-    # to succeed when the node no longer exists.
-    It 'succeeds when the VM does not exist' -Tag 'KnownBug' -Skip {
+    It 'succeeds when the VM does not exist' {
         { Dismount-PVDisk -VMId ([guid]::NewGuid().ToString()) -DiskPath $disk.Path } | Should -Not -Throw
+
+        Should -Invoke -ModuleName khyperv-csi Remove-VMHardDiskDrive -Times 0 -Exactly
+    }
+
+    It 'removes the drive object, not drives selected by VM name' {
+        FakeHyperV\Add-FakeAttachment -VMName 'node-1' -Path $disk.Path | Out-Null
+
+        Dismount-PVDisk -VMId $vm.Id.ToString() -DiskPath $disk.Path
+
+        Should -Invoke -ModuleName khyperv-csi Remove-VMHardDiskDrive -Times 1 -Exactly -ParameterFilter {
+            $null -ne $VMHardDiskDrive -and -not $VMName
+        }
     }
 }
