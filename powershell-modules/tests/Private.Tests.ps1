@@ -136,6 +136,23 @@ Describe 'Private functions' {
             @($drives).Count | Should -Be 2
             $drives | ForEach-Object { Split-Path -Parent $_.Path } | Should -Be @($store, $store)
         }
+
+        It 'returns each drive once when VMs share a name' {
+            $store = New-TestStore
+            $vm1 = FakeHyperV\Add-FakeVM -Name 'node'
+            $vm2 = FakeHyperV\Add-FakeVM -Name 'node'
+            FakeHyperV\Add-FakeAttachment -VMId $vm1.Id -Path (Join-Path $store 'a.vhdx') | Out-Null
+            FakeHyperV\Add-FakeAttachment -VMId $vm2.Id -Path (Join-Path $store 'b.vhdx') | Out-Null
+
+            $drives = InModuleScope khyperv-csi -Parameters @{ Store = $store } {
+                param ($Store)
+                Get-AttachedStoreDrive -PVStore $Store
+            }
+
+            @($drives).Count | Should -Be 2
+            @($drives | ForEach-Object { "$($_.VMId)" } | Sort-Object) |
+                Should -Be @(@("$($vm1.Id)", "$($vm2.Id)") | Sort-Object)
+        }
     }
 
     Context 'Select-Page' {
@@ -196,11 +213,23 @@ Describe 'Private functions' {
                 Should -Throw -ExpectedMessage 'ABORTED :*'
         }
 
-        # Known bug, fixed by plan step 14: a token past the end produces a
-        # descending range and returns the wrong items instead of ABORTED.
-        It 'throws ABORTED for a token past the end' -Tag 'KnownBug' -Skip {
-            { Invoke-SelectPage -Items @(1, 2, 3) -MaxEntries 1 -NextToken '10' } |
+        It 'throws ABORTED for a token past the end' -TestCases @(
+            @{ Items = @(1, 2, 3); NextToken = '10' }
+            @{ Items = @(1, 2, 3); NextToken = '4' }
+            @{ Items = @(); NextToken = '1' }
+        ) {
+            { Invoke-SelectPage -Items $Items -MaxEntries 1 -NextToken $NextToken } |
                 Should -Throw -ExpectedMessage 'ABORTED :*'
+        }
+
+        It 'returns an empty last page for a token at the end' -TestCases @(
+            @{ MaxEntries = 1 }
+            @{ MaxEntries = 0 }
+        ) {
+            $result = Invoke-SelectPage -Items @(1, 2, 3) -MaxEntries $MaxEntries -NextToken '3'
+
+            @($result.VHDs).Count | Should -Be 0
+            $result.NextToken | Should -Be ''
         }
     }
 

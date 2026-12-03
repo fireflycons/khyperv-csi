@@ -17,7 +17,8 @@ function Get-AttachedStoreDrive {
 
     Get-VM |
     ForEach-Object {
-        Get-VMScsiController -VMName $_.Name |
+        # By VM object, not name: VM names need not be unique
+        Get-VMScsiController -VM $_ |
         ForEach-Object {
             $_.Drives |
                 Where-Object {

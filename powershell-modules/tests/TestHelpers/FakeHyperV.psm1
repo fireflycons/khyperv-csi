@@ -228,23 +228,25 @@ function Get-FakeController {
     <#
         .SYNOPSIS
             Implements Get-VMScsiController for a VM given by ID or name
+        .DESCRIPTION
+            Like the real cmdlet, a name matching several VMs returns the
+            controllers of all of them.
     #>
     param (
         [object]$VMId,
         [string]$VMName
     )
 
-    if ($VMName) {
-        $vm = Find-FakeVM -Name $VMName | Select-Object -First 1
-        if (-not $vm) {
-            return
-        }
-        $VMId = $vm.Id
+    $ids = if ($VMName) {
+        Find-FakeVM -Name $VMName | ForEach-Object { "$($_.Id)" }
+    } else {
+        "$VMId"
     }
 
-    $key = "$VMId"
-    if ($script:Controllers.ContainsKey($key)) {
-        $script:Controllers[$key]
+    foreach ($key in $ids) {
+        if ($script:Controllers.ContainsKey($key)) {
+            $script:Controllers[$key]
+        }
     }
 }
 
@@ -296,20 +298,25 @@ function Add-FakeDrive {
 function Add-FakeAttachment {
     <#
         .SYNOPSIS
-            Test arrangement helper: attaches a disk to a VM by VM name
+            Test arrangement helper: attaches a disk to a VM by VM name, or by
+            VM ID when several VMs share a name
     #>
     param (
-        [Parameter(Mandatory = $true)]
         [string]$VMName,
+        [object]$VMId,
         [Parameter(Mandatory = $true)]
         [string]$Path,
         [int]$ControllerNumber = 0,
         [int]$ControllerLocation = -1
     )
 
-    $vm = Find-FakeVM -Name $VMName | Select-Object -First 1
+    $vm = if ($VMId) {
+        Find-FakeVM -Id $VMId
+    } else {
+        Find-FakeVM -Name $VMName | Select-Object -First 1
+    }
     if (-not $vm) {
-        throw "Fake: VM $VMName not found"
+        throw "Fake: VM $VMName$VMId not found"
     }
 
     Add-FakeDrive -VMId $vm.Id -ControllerNumber $ControllerNumber -Path $Path -ControllerLocation $ControllerLocation

@@ -5,7 +5,10 @@ function Select-Page {
         .DESCRIPTION
             NextToken is the zero-based offset of the first item to return,
             as a decimal string. An empty token means start from the beginning.
-            MaxEntries of zero means no limit.
+            MaxEntries of zero means no limit. A token past the end of the
+            items is invalid (ABORTED); a token equal to the item count, which
+            can happen when items are removed between pages, returns an empty page.
+            Items must be in a stable order for offsets to be meaningful.
         .PARAMETER Items
             All volumes
         .PARAMETER MaxEntries
@@ -47,6 +50,10 @@ function Select-Page {
         throw "ABORTED : Invalid starting token"
     }
 
+    if ($offset -gt $allVolumesCount) {
+        throw "ABORTED : Starting token $NextToken is past the end of the $allVolumesCount volumes"
+    }
+
     $max = if ($MaxEntries -gt 0) {
         $MaxEntries
     } else {
@@ -55,7 +62,7 @@ function Select-Page {
 
     $end = [Math]::Min($offset + $max, $allVolumesCount)
 
-    if (-not $allVolumes) {
+    if (-not $allVolumes -or $offset -ge $end) {
         return [PSCustomObject]@{
             VHDs = @();
             NextToken = ""

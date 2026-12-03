@@ -97,6 +97,24 @@ Describe 'Get-PVDisks' {
             { Get-PVDisks -PVStore $store -MaxEntries 2 -NextToken 'abc' } |
                 Should -Throw -ExpectedMessage 'ABORTED :*'
         }
+
+        It 'throws ABORTED for a token past the end' {
+            { Get-PVDisks -PVStore $store -MaxEntries 2 -NextToken '4' } |
+                Should -Throw -ExpectedMessage 'ABORTED :*'
+        }
+
+        It 'lists attached and unattached disks in DiskIdentifier order' {
+            FakeHyperV\Add-FakeVM -Name 'node-1' | Out-Null
+            $attached = Add-TestDisk -Store $store -Name 'pvc-attached' -Id '00000000-0000-0000-0000-000000000001'
+            FakeHyperV\Add-FakeAttachment -VMName 'node-1' -Path $attached.Path | Out-Null
+
+            $result = Get-PVDisks -PVStore $store | ConvertFrom-Json
+
+            $ids = @($result.VHDs | ForEach-Object { $_.DiskIdentifier })
+            $ids.Count | Should -Be 4
+            $ids[0] | Should -Be $attached.DiskIdentifier
+            $ids | Should -Be @($ids | Sort-Object)
+        }
     }
 
     It 'throws INVALID_ARGUMENT when the store does not exist' {

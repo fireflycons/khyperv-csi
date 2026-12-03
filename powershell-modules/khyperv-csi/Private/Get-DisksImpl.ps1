@@ -71,5 +71,8 @@ function Get-DisksImpl{
         }
     }
 
+    # Sort so that page offsets refer to the same order on every call
+    $allVolumes = @($allVolumes | Sort-Object -Property DiskIdentifier)
+
     Select-Page -Items $allVolumes -MaxEntries $MaxEntries -NextToken $NextToken
 }
