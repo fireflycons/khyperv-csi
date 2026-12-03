@@ -25,10 +25,6 @@ func Detach(runner powershell.Runner, store, diskId, nodeId string) error {
 		return err
 	}
 
-	if disk == nil {
-		return ErrInvalidDiskId
-	}
-
 	return execute(
 		runner,
 		powershell.NewCmdlet(

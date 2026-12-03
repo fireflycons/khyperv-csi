@@ -15,12 +15,7 @@ func Attach(runner powershell.Runner, store, diskId, nodeId string) (*models.Att
 		return nil, err
 	}
 
-	if disk == nil {
-		return nil, ErrInvalidDiskId
-	}
-
-	// TODO Assert disk is not attached to another node (FAILED_PRECONDITION)
-
+	// Mount-PVDisk refuses a disk attached to another VM with FAILED_PRECONDITION.
 	drive := &models.AttachedDrive{}
 
 	return executeWithReturn(

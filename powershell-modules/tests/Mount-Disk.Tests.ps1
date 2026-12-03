@@ -108,13 +108,25 @@ Describe 'Mount-PVDisk' {
             Should -Throw -ExpectedMessage 'INTERNAL : something else'
     }
 
-    # Known bug, fixed by plan step 11: nothing stops a disk that is attached
-    # to one VM being attached to another.
-    It 'throws FAILED_PRECONDITION when the disk is attached to another VM' -Tag 'KnownBug' -Skip {
-        FakeHyperV\Add-FakeVM -Name 'node-2' -State Off | Out-Null
+    It 'throws FAILED_PRECONDITION when the disk is attached to another VM that is <State>' -TestCases @(
+        @{ State = 'Running' }
+        @{ State = 'Off' }
+    ) {
+        FakeHyperV\Add-FakeVM -Name 'node-2' -State $State | Out-Null
         FakeHyperV\Add-FakeAttachment -VMName 'node-2' -Path $disk.Path | Out-Null
 
         { Mount-PVDisk -VMId $vm.Id.ToString() -DiskPath $disk.Path } |
-            Should -Throw -ExpectedMessage 'FAILED_PRECONDITION :*'
+            Should -Throw -ExpectedMessage 'FAILED_PRECONDITION : Disk is attached to another VM (node-2)'
+        Should -Invoke -ModuleName khyperv-csi Add-VMHardDiskDrive -Times 0 -Exactly
+    }
+
+    It 'attaches when another VM has a different disk from the store' {
+        $other = Add-TestDisk -Store $store -Name 'pvc-2'
+        FakeHyperV\Add-FakeVM -Name 'node-2' | Out-Null
+        FakeHyperV\Add-FakeAttachment -VMName 'node-2' -Path $other.Path | Out-Null
+
+        Mount-PVDisk -VMId $vm.Id.ToString() -DiskPath $disk.Path | Out-Null
+
+        @(FakeHyperV\Get-FakeAttachment -Path $disk.Path).Count | Should -Be 1
     }
 }

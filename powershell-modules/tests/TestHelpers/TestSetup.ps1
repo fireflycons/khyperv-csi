@@ -119,8 +119,11 @@ function Register-FakeHyperVMocks {
         FakeHyperV\Set-FakeVhdSize -Path $Path[0] -Size $SizeBytes
     }
 
+    # Mock bodies test $PesterBoundParameters, not the parameter variable: an
+    # unbound parameter is not defined in the mock body, so a name like $VM
+    # would resolve to a variable of that name in the calling function.
     Mock -ModuleName khyperv-csi Get-VMScsiController {
-        if ($VM) {
+        if ($PesterBoundParameters.ContainsKey('VM')) {
             foreach ($v in $VM) {
                 FakeHyperV\Get-FakeController -VMId $v.Id
             }
@@ -133,13 +136,13 @@ function Register-FakeHyperVMocks {
 
     Mock -ModuleName khyperv-csi Add-VMHardDiskDrive {
         $drive = FakeHyperV\Add-FakeDrive -VMId $VMDriveController.VMId -ControllerNumber $VMDriveController.ControllerNumber -Path $Path -ControllerLocation $ControllerLocation
-        if ($Passthru) {
+        if ($PesterBoundParameters.ContainsKey('Passthru')) {
             $drive
         }
     }
 
     Mock -ModuleName khyperv-csi Remove-VMHardDiskDrive {
-        if ($VMHardDiskDrive) {
+        if ($PesterBoundParameters.ContainsKey('VMHardDiskDrive')) {
             foreach ($d in $VMHardDiskDrive) {
                 FakeHyperV\Remove-FakeDrive -VMName $d.VMName -ControllerNumber $d.ControllerNumber -ControllerLocation $d.ControllerLocation
             }

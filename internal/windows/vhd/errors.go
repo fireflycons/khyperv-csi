@@ -9,5 +9,4 @@ var (
 	ErrBadRequest      = errors.New("invalid request format")
 	ErrDiskAttached    = errors.New("disk is attached to a host")
 	ErrInvalidDiskPath = errors.New("invalid disk path")
-	ErrInvalidDiskId   = errors.New("invalid disk id")
 )
