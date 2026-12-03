@@ -155,6 +155,21 @@ Describe 'Private functions' {
         }
     }
 
+    Context 'Get-RequiredHeadroom' {
+
+        It 'keeps MinFreeSpace free on the system drive' {
+            Mock -ModuleName khyperv-csi Test-IsSystemDrive { $true }
+
+            InModuleScope khyperv-csi { Get-RequiredHeadroom -PVStore 'anything' } | Should -Be 5GB
+        }
+
+        It 'keeps 1MB free on other drives' {
+            Mock -ModuleName khyperv-csi Test-IsSystemDrive { $false }
+
+            InModuleScope khyperv-csi { Get-RequiredHeadroom -PVStore 'anything' } | Should -Be 1MB
+        }
+    }
+
     Context 'Select-Page' {
 
         BeforeAll {

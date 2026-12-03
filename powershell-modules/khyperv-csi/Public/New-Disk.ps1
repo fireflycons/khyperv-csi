@@ -64,15 +64,7 @@ function New-Disk {
 
     $freeBytes = Get-CapacityImpl -PVStore $PVStore
 
-    $consumedSize = Invoke-Command -ScriptBlock {
-        if (Test-IsSystemDrive -Path $PVStore) {
-            # If C drive, leave 5GB free
-            $Size + $script:MinFreeSpace
-        } else {
-            # Add a meg to allow for bock sizing etc
-            $Size + 1MB
-        }
-    }
+    $consumedSize = $Size + (Get-RequiredHeadroom -PVStore $PVStore)
 
     if ($freeBytes -lt $consumedSize) {
         throw "RESOURCE_EXHAUSTED : Insufficient storage"

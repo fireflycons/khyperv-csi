@@ -38,6 +38,7 @@ Describe 'Resize-PVDisk' {
         FakeHyperV\Reset-FakeHyperV
         Register-FakeHyperVMocks
         Mock -ModuleName khyperv-csi Get-FreeSpace { 100GB }
+        Mock -ModuleName khyperv-csi Test-IsSystemDrive { $true }
         $store = New-TestStore
         $disk = Add-TestDisk -Store $store -Name 'pvc-1' -Size 1GB -FileSize 1GB
     }
@@ -71,11 +72,25 @@ Describe 'Resize-PVDisk' {
             Should -Throw -ExpectedMessage 'NOT_FOUND :*'
     }
 
+    It 'resizes by path, using the disk directory as the store' {
+        $result = Resize-PVDisk -Path $disk.Path -Size 2GB | ConvertFrom-Json
+
+        $result.Size | Should -Be 2GB
+    }
+
     It 'throws OUT_OF_RANGE when growth would eat into the minimum free space' {
         Mock -ModuleName khyperv-csi Get-FreeSpace { 6GB }
 
         { Resize-PVDisk -PVStore $store -Id $disk.DiskIdentifier -Size 3GB } |
             Should -Throw -ExpectedMessage 'OUT_OF_RANGE :*'
+    }
+
+    It 'allows growth up to exactly the minimum free space on the system drive' {
+        Mock -ModuleName khyperv-csi Get-FreeSpace { 6GB }
+
+        $result = Resize-PVDisk -PVStore $store -Id $disk.DiskIdentifier -Size 2GB | ConvertFrom-Json
+
+        $result.Size | Should -Be 2GB
     }
 
     Context 'Resize-VHD failures' {
@@ -96,14 +111,20 @@ Describe 'Resize-PVDisk' {
         }
     }
 
-    # Known bug, fixed by plan step 17: resize always keeps 5GB free, while
-    # New-Disk only does so on the system drive.
-    It 'only needs a small margin on drives other than the system drive' -Tag 'KnownBug' -Skip {
+    It 'only needs a small margin on drives other than the system drive' {
         Mock -ModuleName khyperv-csi Get-FreeSpace { 3GB }
         Mock -ModuleName khyperv-csi Test-IsSystemDrive { $false }
 
         $result = Resize-PVDisk -PVStore $store -Id $disk.DiskIdentifier -Size 2GB | ConvertFrom-Json
 
         $result.Size | Should -Be 2GB
+    }
+
+    It 'still throws OUT_OF_RANGE on other drives when growth exceeds free space' {
+        Mock -ModuleName khyperv-csi Get-FreeSpace { 1GB }
+        Mock -ModuleName khyperv-csi Test-IsSystemDrive { $false }
+
+        { Resize-PVDisk -PVStore $store -Id $disk.DiskIdentifier -Size 2GB } |
+            Should -Throw -ExpectedMessage 'OUT_OF_RANGE :*'
     }
 }
