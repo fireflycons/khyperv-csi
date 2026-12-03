@@ -46,8 +46,7 @@ import (
 const (
 	// DefaultDriverName defines the name that is used in Kubernetes and the CSI
 	// system for the canonical, official name of this plugin
-	DefaultDriverName    = "hyperv.csi.fireflycons.io"
-	DefaultDriverNameRDN = "io.fireflycons.csi.hyperv"
+	DefaultDriverName = "hyperv.csi.fireflycons.io"
 
 	defaultVolumesPageSize = 50
 )
