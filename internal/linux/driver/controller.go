@@ -336,10 +336,18 @@ func (d *Driver) ListVolumes(ctx context.Context, req *csi.ListVolumesRequest) (
 	}
 
 	for _, v := range volumesResp.Volumes {
+		publishedNodeIds := []string{}
+		if v.Host != nil && *v.Host != "" {
+			publishedNodeIds = append(publishedNodeIds, nodeIDFromVMId(*v.Host))
+		}
+
 		resp.Entries = append(resp.Entries, &csi.ListVolumesResponse_Entry{
 			Volume: &csi.Volume{
 				VolumeId:      v.DiskIdentifier,
 				CapacityBytes: v.Size,
+			},
+			Status: &csi.ListVolumesResponse_VolumeStatus{
+				PublishedNodeIds: publishedNodeIds,
 			},
 		})
 	}
@@ -447,6 +455,20 @@ func validateCapabilities(caps []*csi.VolumeCapability) []string {
 	}
 
 	return violations.List()
+}
+
+// nodeIDFromVMId formats a Hyper-V VM ID as the node ID that the node plugin
+// reports in NodeGetInfo. The node reads its ID from the KVP VirtualMachineId
+// key, which is an upper-case UUID, whereas Hyper-V on the server formats VM IDs
+// in lower case. The CO compares published node IDs as plain strings, so the
+// case must match. A value that is not a UUID is returned unchanged.
+func nodeIDFromVMId(vmID string) string {
+	id, err := uuid.Parse(vmID)
+	if err != nil {
+		return vmID
+	}
+
+	return strings.ToUpper(id.String())
 }
 
 // extractStorage extracts the storage size in bytes from the given capacity

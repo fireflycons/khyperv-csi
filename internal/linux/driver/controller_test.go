@@ -177,3 +177,53 @@ func TestExtractStorage(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, requested, actual)
 }
+
+func (s *driverTestSuite) TestListVolumesReportsPublishedNodeIds() {
+	logger := logrus.New()
+	logger.Out = io.Discard
+
+	attachedID := uuid.NewString()
+	detachedID := uuid.NewString()
+	host := "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+
+	d := &Driver{
+		log: logger.WithField("test", true),
+		hypervClient: &fakeClient{
+			volumes: map[string]*models.GetVHDResponse{
+				attachedID: {Name: "attached", DiskIdentifier: attachedID, Size: constants.GiB, Host: &host},
+				detachedID: {Name: "detached", DiskIdentifier: detachedID, Size: constants.GiB},
+			},
+		},
+	}
+
+	resp, err := d.ListVolumes(context.Background(), &csi.ListVolumesRequest{})
+	s.Require().NoError(err)
+	s.Require().Len(resp.Entries, 2)
+
+	published := map[string][]string{}
+	for _, e := range resp.Entries {
+		s.Require().NotNil(e.Status, "volume %s has no status", e.Volume.VolumeId)
+		published[e.Volume.VolumeId] = e.Status.PublishedNodeIds
+	}
+
+	s.Require().Equal([]string{"7C9E6679-7425-40DE-944B-E07FC1F90AE7"}, published[attachedID])
+	s.Require().Empty(published[detachedID])
+}
+
+func TestNodeIDFromVMId(t *testing.T) {
+	tests := []struct {
+		vmID     string
+		expected string
+	}{
+		{vmID: "7c9e6679-7425-40de-944b-e07fc1f90ae7", expected: "7C9E6679-7425-40DE-944B-E07FC1F90AE7"},
+		{vmID: "7C9E6679-7425-40DE-944B-E07FC1F90AE7", expected: "7C9E6679-7425-40DE-944B-E07FC1F90AE7"},
+		{vmID: "{7c9e6679-7425-40de-944b-e07fc1f90ae7}", expected: "7C9E6679-7425-40DE-944B-E07FC1F90AE7"},
+		{vmID: "not-a-uuid", expected: "not-a-uuid"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.vmID, func(t *testing.T) {
+			require.Equal(t, test.expected, nodeIDFromVMId(test.vmID))
+		})
+	}
+}
