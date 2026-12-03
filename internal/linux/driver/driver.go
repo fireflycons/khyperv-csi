@@ -143,6 +143,10 @@ func NewDriver(p *NewDriverParams) (*Driver, error) {
 		"url":         p.URL,
 		"api-key":     common.Redact(p.ApiKey),
 		"log-level":   p.LogLevel,
+
+		"default-volumes-page-size": p.DefaultVolumesPageSize,
+		"validate-attachment":       p.ValidateAttachment,
+		"volume-limit":              p.VolumeLimit,
 	}).Info("Startup arguments")
 
 	md := p.Metadata
@@ -185,7 +189,9 @@ func NewDriver(p *NewDriverParams) (*Driver, error) {
 		publishInfoVolumeName:  driverName + "/volume-name",
 		endpoint:               p.Endpoint,
 		debugAddr:              p.DebugAddr,
-		defaultVolumesPageSize: defaultVolumesPageSize,
+		defaultVolumesPageSize: p.DefaultVolumesPageSize,
+		validateAttachment:     p.ValidateAttachment,
+		volumeLimit:            p.VolumeLimit,
 		hypervClient:           hyperVClient,
 		log:                    logEntry,
 		mounter:                newMounter(logEntry),

@@ -263,8 +263,10 @@ func (m *mounter) IsAttached(source string) error {
 		return fmt.Errorf("error reading the device state file %q: %w", deviceStateFilePath, err)
 	}
 
-	if string(deviceStateFileContent) != strings.TrimSpace(runningState) {
-		return fmt.Errorf("error comparing the state file content, expected: %s, got: %s", runningState, string(deviceStateFileContent))
+	// sysfs files end with a newline.
+	state := strings.TrimSpace(string(deviceStateFileContent))
+	if state != runningState {
+		return fmt.Errorf("error comparing the state file content, expected: %s, got: %s", runningState, state)
 	}
 
 	return nil

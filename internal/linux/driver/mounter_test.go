@@ -78,6 +78,30 @@ func (s *driverTestSuite) Test_mounter_IsAttached() {
 			errorMsg: fmt.Sprintf("error comparing the state file content, expected: %s, got: %s", runningState, "not-running"),
 		},
 		{
+			name: "state file content ends with a newline and does not indicate a running state",
+			readFile: &readFileResult{
+				content: []byte("offline\n"),
+				err:     nil,
+			},
+			evalSymlinks: &evalSymlinksResult{
+				path: "/dev/sda",
+				err:  nil,
+			},
+			errorMsg: fmt.Sprintf("error comparing the state file content, expected: %s, got: %s", runningState, "offline"),
+		},
+		{
+			name: "state file content as read from sysfs, with a newline, indicates a running state",
+			readFile: &readFileResult{
+				content: []byte(runningState + "\n"),
+				err:     nil,
+			},
+			evalSymlinks: &evalSymlinksResult{
+				path: "/dev/sda",
+				err:  nil,
+			},
+			errorMsg: "",
+		},
+		{
 			name: "state file content indicates a running state",
 			readFile: &readFileResult{
 				content: []byte(runningState),
