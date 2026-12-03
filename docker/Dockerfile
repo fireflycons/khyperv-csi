@@ -13,4 +13,6 @@ RUN apk add --no-cache ca-certificates \
 
 ADD ${EXECUTABLE} /bin/
 
-ENTRYPOINT [ "sh", "-c", "exec /bin/$EXECUTABLE" ]
+# sh expands $EXECUTABLE. "--" becomes $0, so the container's args are
+# passed on to the executable as "$@".
+ENTRYPOINT [ "sh", "-c", "exec /bin/$EXECUTABLE \"$@\"", "--" ]

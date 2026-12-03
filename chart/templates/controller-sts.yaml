@@ -44,7 +44,10 @@ spec:
               cp /etc/hyperv-csi-plugin/ca.crt /usr/local/share/ca-certificates/ca.crt;
               update-ca-certificates;
               echo "Starting main app...";
-              exec {{ .Values.controller.executable }}
+              exec /bin/{{ .Values.controller.executable }} --driver-name={{ .Values.driverName }}
+{{- else }}
+          args:
+            - "--driver-name={{ .Values.driverName }}"
 {{- end }}
           env:
             - name: API_KEY
@@ -58,7 +61,7 @@ spec:
             - name: URL
               value: {{ .Values.controller.serviceUrl }}
             - name: LOG_LEVEL
-              value: "{{ .Values.controller.loglevel }}"
+              value: "{{ .Values.controller.logLevel }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           volumeMounts:
             - name: socket-dir

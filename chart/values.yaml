@@ -28,6 +28,14 @@ controller:
   # TODO - remove when support is added
   supportsSnapshot: false
 
+# Settings for the CSI node plugin
+node:
+  # Maximum number of volumes the scheduler may attach to each node.
+  # 0 leaves it to Kubernetes. Hyper-V allows 64 disks per SCSI controller.
+  volumeLimit: 0
+  # Check that the disk's device is in the running state before staging it.
+  validateAttachment: false
+
 # This sets the versions of the CSI co-located containers on registry.k8s.io/sig-storage
 csiVersions:
   provisioner: v5.2.0
