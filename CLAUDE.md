@@ -48,7 +48,7 @@ Run everything through the Makefile; `make help` lists the targets.
 - `make swagger`: regenerates `internal/windows/swaggerui` from the swag annotations in `controller/routes.go`.
 - `make mocks`: runs mockery (config in `.mockery.yml`), which generates `mocks_test.go` in each package.
 - `make image`, `make install-csi`: build the image and install into the current kube context.
-- Check chart changes with: `helm lint --set controller.apiKey=x --set controller.serviceUrl=http://x chart`.
+- Check chart changes with `make lint-chart`. It runs `helm lint --strict`, checks that rendering fails without the required values or on a Kubernetes older than the chart's `kubeVersion`, and validates the rendered manifests with kubeconform against `K8S_VERSIONS` in the Makefile. CI runs it in the lint job.
 - After changing CLI flags or help text, regenerate `docs/` with each binary's `gendoc` subcommand.
 
 ## Conventions

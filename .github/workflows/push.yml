@@ -57,8 +57,8 @@ jobs:
       - name: Install Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
 
-      - name: helm-lint
-        run: helm lint --set controller.apiKey=meh --set controller.serviceUrl=http://example.com chart
+      - name: Lint and validate the chart
+        run: make lint-chart
 
   # Lint the workflows and shell scripts: actionlint (shellcheck, preinstalled
   # on the runner, checks run: scripts), shellcheck and shfmt on the *.sh files,

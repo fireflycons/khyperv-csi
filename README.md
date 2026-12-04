@@ -37,6 +37,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 ## Requirements
 
 * A Windows machine running Hyper-V server on which you have a cluster running on Linux VMs
+* Kubernetes 1.20 or later, which is the oldest version the bundled CSI sidecars support. The chart is validated against 1.20, 1.35 and 1.37.
 * The Linux VMs must have at least one virtual SCSI adapter attached. This is where the PVs will be mounted.
 * The Linux VMs must support the Hyper-V Data Exchange (KVP) service. If you've used AWS, this provides the same sort of information as the AWS metadata service `169.254.169.254`. You can verify this by checking the following at each node VM's terminal:
     * Directory `/var/lib/hyperv` exists.

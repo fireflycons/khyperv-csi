@@ -43,6 +43,12 @@ COMMIT_HASH = $(shell git rev-parse --short HEAD)
 GOVULNCHECK_VERSION = v1.10.0
 ACTIONLINT_VERSION = v1.7.12
 SHFMT_VERSION = v3.12.0
+KUBECONFORM_VERSION = v0.8.0
+# Kubernetes versions to validate the chart against: the minimum (keep in step
+# with kubeVersion in chart/Chart.yaml), the test cluster's minor and the latest.
+# Each needs a schema in https://github.com/yannh/kubernetes-json-schema.
+K8S_MIN_VERSION = 1.20.0
+K8S_VERSIONS = 1.20.15 1.35.11 1.37.3
 # ZIZMOR_VERSION is also set in .github/workflows/push.yml (zizmor-action).
 ZIZMOR_VERSION = 1.33.1
 
@@ -243,3 +249,10 @@ lint-shell: temp/shfmt-$(SHFMT_VERSION)/shfmt ## (Linux) shellcheck and shfmt (s
 
 temp/shfmt-$(SHFMT_VERSION)/shfmt:
 	GOBIN="$(CURDIR)/temp/shfmt-$(SHFMT_VERSION)" go install mvdan.cc/sh/v3/cmd/shfmt@$(SHFMT_VERSION)
+
+.PHONY: lint-chart
+lint-chart: temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform ## Lint the Helm chart and validate the rendered manifests (kubeconform)
+	@KUBECONFORM=temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform zbuild/workflow/lint-chart.sh
+
+temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform:
+	GOBIN="$(CURDIR)/temp/kubeconform-$(KUBECONFORM_VERSION)" go install github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION)
