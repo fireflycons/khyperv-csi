@@ -1,8 +1,9 @@
 {{- if eq ( .Values.controller.serviceUrl | default "" ) "" -}}
 {{- fail "controller.serviceUrl must be provided" -}}
 {{- end -}}
-{{- $socketDir := "/var/lib/csi/sockets/pluginproxy/" -}}
-{{- $sock := printf "%s%s" $socketDir "csi.sock" -}}
+{{- $socketDir := .Values.controller.endpointDirectory | trimSuffix "/" -}}
+{{- $sock := printf "%s/csi.sock" $socketDir -}}
+{{- $pluginArgs := list (printf "--driver-name=%s" .Values.driverName) (printf "--debug-addr=:%v" .Values.controller.healthPort) -}}
 
 kind: StatefulSet
 apiVersion: apps/v1
@@ -44,10 +45,12 @@ spec:
               cp /etc/hyperv-csi-plugin/ca.crt /usr/local/share/ca-certificates/ca.crt;
               update-ca-certificates;
               echo "Starting main app...";
-              exec /bin/{{ .Values.controller.executable }} --driver-name={{ .Values.driverName }}
+              exec /bin/{{ .Values.controller.executable }} {{ join " " $pluginArgs }}
 {{- else }}
           args:
-            - "--driver-name={{ .Values.driverName }}"
+{{- range $pluginArgs }}
+            - {{ . | quote }}
+{{- end }}
 {{- end }}
           env:
             - name: API_KEY
@@ -63,6 +66,32 @@ spec:
             - name: LOG_LEVEL
               value: "{{ .Values.controller.logLevel }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: health
+              containerPort: {{ .Values.controller.healthPort }}
+              protocol: TCP
+            - name: liveness
+              containerPort: {{ .Values.controller.livenessPort }}
+              protocol: TCP
+          # /health checks the khypervprovider service on the Hyper-V host. An outage
+          # there makes the pod NotReady; restarting the plugin would not fix it.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 30
+            # The plugin allows the service 15s to answer
+            timeoutSeconds: 20
+            failureThreshold: 3
+          # Served by the livenessprobe sidecar, which calls the plugin's CSI Probe
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: liveness
+            initialDelaySeconds: 10
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 5
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -106,6 +135,15 @@ spec:
             - name: socket-dir
               mountPath: {{ $socketDir }}
 {{- end }}
+        - name: liveness-probe
+          image: registry.k8s.io/sig-storage/livenessprobe:{{ .Values.csiVersions.livenessprobe }}
+          args:
+            - "--csi-address={{ $sock }}"
+            - "--http-endpoint=:{{ .Values.controller.livenessPort }}"
+          imagePullPolicy: "IfNotPresent"
+          volumeMounts:
+            - name: socket-dir
+              mountPath: {{ $socketDir }}
         - name: csi-resizer
           image: registry.k8s.io/sig-storage/csi-resizer:{{ .Values.csiVersions.resizer }}
           args:

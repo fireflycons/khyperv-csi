@@ -43,7 +43,7 @@ metadata:
     {{- include "chart.labels" . | nindent 4 }}
 provisioner: {{ .Values.driverName }}
 parameters:
-  fstype: xfs
+  csi.storage.k8s.io/fstype: xfs
 allowVolumeExpansion: true
 
 ---
@@ -56,6 +56,6 @@ metadata:
     {{- include "chart.labels" . | nindent 4 }}
 provisioner: {{ .Values.driverName }}
 parameters:
-  fstype: xfs
+  csi.storage.k8s.io/fstype: xfs
 reclaimPolicy: Retain
 allowVolumeExpansion: true
