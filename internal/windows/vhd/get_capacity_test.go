@@ -7,7 +7,7 @@ func (s *VHDTestSuite) TestGetCapacity() {
 	capacity, err := GetCapacity(s.runner, s.pvStore)
 
 	s.Require().NoError(err)
-	s.Require().Greater(capacity, int64(0))
+	s.Require().Positive(capacity)
 }
 
 func (s *VHDTestSuite) TestGetCapacityInvalidStore() {

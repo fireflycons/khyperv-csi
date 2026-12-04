@@ -89,42 +89,18 @@ func assertService(m *mgr.Mgr, name string) error {
 	return nil
 }
 
-// mustGetExePath returns fully qualified path to this process's binary or exits with an error messsage.
+// mustGetExePath returns the fully qualified path of this process's binary, or exits with an error message.
+// It uses os.Executable rather than os.Args[0], which is only the name as typed:
+// run through PATH from another directory, that would resolve to the wrong place.
 func mustGetExePath() string {
 
-	prog := os.Args[0]
-
-	p, err := filepath.Abs(prog)
-
+	p, err := os.Executable()
 	if err != nil {
-		log.Fatalf("Failed to get absolute path for %s: %v", prog, err)
+		log.Fatalf("Failed to get the path of this program: %v", err)
 	}
 
-	fi, err := os.Stat(p)
-
-	if err == nil {
-		if !fi.Mode().IsDir() {
-			return p
-		}
-
-		log.Fatalf("%s is directory", p)
-	}
-
-	if filepath.Ext(p) == "" {
-
-		var fi os.FileInfo
-
-		p += ".exe"
-		fi, err = os.Stat(p)
-
-		if err == nil {
-
-			if !fi.Mode().IsDir() {
-				return p
-			}
-
-			log.Fatalf("%s is directory", p)
-		}
+	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+		p = resolved
 	}
 
 	return p

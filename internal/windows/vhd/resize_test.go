@@ -20,7 +20,7 @@ func (s *VHDTestSuite) TestResize() {
 	idempotentDisk := allDisks.VHDs[0]
 
 	// Don't want to run separate tests on same volume
-	s.Assert().NotEqual(resizeDisk, idempotentDisk)
+	s.NotEqual(resizeDisk, idempotentDisk)
 
 	s.Run("Disk is expanded", func() {
 		disk, err := Resize(s.runner, s.pvStore, resizeDisk.DiskIdentifier, newSize)

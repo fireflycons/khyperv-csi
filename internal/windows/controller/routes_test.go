@@ -96,7 +96,7 @@ func (s *ControllerTestSuite) TestInvalidIdentifiersAreRejected() {
 	for _, r := range requests {
 		s.Run(r.method+" "+r.path, func() {
 			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, httptest.NewRequest(r.method, r.path, http.NoBody))
+			router.ServeHTTP(rec, httptest.NewRequestWithContext(s.T().Context(), r.method, r.path, http.NoBody))
 
 			s.Require().Equal(http.StatusBadRequest, rec.Code, rec.Body.String())
 
@@ -130,7 +130,7 @@ func (s *ControllerTestSuite) TestValidIdentifiersAreAccepted() {
 			s.shell.EXPECT().Execute(mock.Anything).Return("", "", nil).Times(r.calls)
 
 			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, httptest.NewRequest(r.method, r.path, http.NoBody))
+			router.ServeHTTP(rec, httptest.NewRequestWithContext(s.T().Context(), r.method, r.path, http.NoBody))
 
 			s.Require().Equal(http.StatusNoContent, rec.Code, rec.Body.String())
 		})
@@ -150,7 +150,7 @@ func (s *ControllerTestSuite) TestExpandVolumeReturnsOK() {
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(resized), "", nil).Once()
 
 	rec := httptest.NewRecorder()
-	s.newRouteTestRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/volume/"+volID+"/size/"+strconv.Itoa(10*constants.MiB), http.NoBody))
+	s.newRouteTestRouter().ServeHTTP(rec, httptest.NewRequestWithContext(s.T().Context(), http.MethodPut, "/volume/"+volID+"/size/"+strconv.Itoa(10*constants.MiB), http.NoBody))
 
 	s.Require().Equal(http.StatusOK, rec.Code, rec.Body.String())
 

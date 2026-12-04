@@ -124,7 +124,7 @@ func (s *ControllerTestSuite) TestExpandVolumeNotFound() {
 	_, err := s.server.ExpandVolume(constants.ZeroUUID, constants.GiB)
 	targetErr := &rest.Error{}
 	s.Require().ErrorAs(err, &targetErr)
-	s.Require().Equal(targetErr.Code, codes.NotFound)
+	s.Require().Equal(codes.NotFound, targetErr.Code)
 	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_EXPAND_VOLUME_FAILED), "%q not found in log", messages.CONTROLLER_EXPAND_VOLUME_FAILED)
 }
 
@@ -135,6 +135,6 @@ func (s *ControllerTestSuite) TestExpandVolumeStorageFull() {
 	_, err := s.server.ExpandVolume(constants.ZeroUUID, constants.TiB)
 	targetErr := &rest.Error{}
 	s.Require().ErrorAs(err, &targetErr)
-	s.Require().Equal(targetErr.Code, codes.OutOfRange)
+	s.Require().Equal(codes.OutOfRange, targetErr.Code)
 	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_EXPAND_VOLUME_FAILED), "%q not found in log", messages.CONTROLLER_EXPAND_VOLUME_FAILED)
 }

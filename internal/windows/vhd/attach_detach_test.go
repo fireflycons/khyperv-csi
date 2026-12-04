@@ -38,8 +38,8 @@ func (s *VHDTestSuite) TestAttachDetach() {
 			),
 		)
 
-		s.Assert().NoError(err2)
-		s.Assert().NotEmpty(disks2.VHDs)
+		s.Require().NoError(err2)
+		s.NotEmpty(disks2.VHDs)
 
 		disks, err := List(s.runner, s.pvStore, 0, "")
 		s.Require().NoError(err)

@@ -3,8 +3,6 @@
 package powershell
 
 import (
-	"errors"
-
 	"google.golang.org/grpc/codes"
 )
 
@@ -105,7 +103,7 @@ func (s *PowershellTestSuite) TestExtractCsiErrorCode() {
 			s.Require().Error(err)
 
 			targetError := &RunnerError{}
-			s.Require().True(errors.As(err, &targetError))
+			s.Require().ErrorAs(err, &targetError)
 			s.Require().Equal(tt.want, targetError.Code)
 		})
 	}

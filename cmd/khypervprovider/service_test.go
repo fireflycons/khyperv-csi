@@ -65,7 +65,7 @@ func TestApiKeyMiddleware(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(tt.method, tt.path, http.NoBody)
+			req := httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, http.NoBody)
 			if tt.key != "" {
 				req.Header.Set(constants.ApiKeyHeader, tt.key)
 			}

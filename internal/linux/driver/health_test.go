@@ -26,7 +26,7 @@ func (s *driverTestSuite) TestHVHealthCheker_Check() {
 			_, err := w.Write(s.MustMarshalJSON(rest.HealthyResponse{
 				Status: "ok",
 			}))
-			s.Require().NoError(err)
+			s.NoError(err)
 		}))
 		defer ts.Close()
 
@@ -44,7 +44,7 @@ func (s *driverTestSuite) TestHVHealthCheker_Check() {
 				Code:    codes.Internal,
 				Message: "unhealthy",
 			}))
-			s.Require().NoError(err)
+			s.NoError(err)
 		}))
 		defer ts.Close()
 

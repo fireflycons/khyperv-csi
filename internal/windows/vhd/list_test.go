@@ -103,8 +103,8 @@ func (s *VHDTestSuite) TestListFailsWithTokenPastEnd() {
 func assertCompleteVolumeInfo(suite *VHDTestSuite, l *models.ListVHDResponse) {
 
 	for _, v := range l.VHDs {
-		suite.Assert().NotEmpty(v.Path, "Path is empty")
-		suite.Assert().NotEmpty(v.DiskIdentifier, "DiskIdentifier is empty")
-		suite.Assert().NotZero(v.Size, "Size is zero")
+		suite.NotEmpty(v.Path, "Path is empty")
+		suite.NotEmpty(v.DiskIdentifier, "DiskIdentifier is empty")
+		suite.NotZero(v.Size, "Size is zero")
 	}
 }

@@ -119,7 +119,7 @@ func (s *ControllerTestSuite) TestCreateResourceExhausted() {
 
 	targetErr := &rest.Error{}
 	s.Require().ErrorAs(err, &targetErr)
-	s.Require().Equal(targetErr.Code, codes.ResourceExhausted)
+	s.Require().Equal(codes.ResourceExhausted, targetErr.Code)
 	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_STORAGE_FULL))
 }
 
@@ -144,5 +144,5 @@ func (s *ControllerTestSuite) TestCreateWithDifferentSizeWhenDiskExistsIsError()
 
 	targetErr := &rest.Error{}
 	s.Require().ErrorAs(err, &targetErr)
-	s.Require().Equal(targetErr.Code, codes.AlreadyExists)
+	s.Require().Equal(codes.AlreadyExists, targetErr.Code)
 }
