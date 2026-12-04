@@ -146,6 +146,9 @@ jobs:
           cp "./linux-csi-driver/$driver" "$driver"
           docker build -t "fireflycons/hyperv-csi-plugin:$tag" --build-arg "EXECUTABLE=$driver" -f docker/Dockerfile .
 
+      - name: Scan Docker Image
+        run: make scan-image IMAGE="fireflycons/hyperv-csi-plugin:${GITHUB_REF_NAME##v}"
+
       - name: Push Docker Image
         run: |
           tag=${GITHUB_REF_NAME##v}

@@ -44,6 +44,21 @@ GOVULNCHECK_VERSION = v1.10.0
 ACTIONLINT_VERSION = v1.7.12
 SHFMT_VERSION = v3.12.0
 KUBECONFORM_VERSION = v0.8.0
+TRIVY_VERSION = 0.77.0
+TRIVY_SHA256 = c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+HADOLINT_VERSION = v2.15.1
+HADOLINT_URL = https://github.com/hadolint/hadolint/releases/download/$(HADOLINT_VERSION)
+ifeq ($(OS),Windows_NT)
+	HADOLINT = temp/hadolint-$(HADOLINT_VERSION)/hadolint.exe
+	HADOLINT_ASSET = hadolint-windows-x86_64.exe
+	HADOLINT_SHA256 = 01d927294962b5387f9ead4f18679158452be4f17c765ad0bdffe5264b9c7b0a
+	FETCH_TOOL = $(POWERSHELL) -File zbuild/make/fetch-tool.ps1
+else
+	HADOLINT = temp/hadolint-$(HADOLINT_VERSION)/hadolint
+	HADOLINT_ASSET = hadolint-linux-x86_64
+	HADOLINT_SHA256 = c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+	FETCH_TOOL = zbuild/make/fetch-tool.sh
+endif
 # Kubernetes versions to validate the chart against: the minimum (keep in step
 # with kubeVersion in chart/Chart.yaml), the test cluster's minor and the latest.
 # Each needs a schema in https://github.com/yannh/kubernetes-json-schema.
@@ -256,3 +271,20 @@ lint-chart: temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform ## Lint the Helm
 
 temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform:
 	GOBIN="$(CURDIR)/temp/kubeconform-$(KUBECONFORM_VERSION)" go install github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION)
+
+.PHONY: lint-docker
+lint-docker: $(HADOLINT) ## Lint the Dockerfile with hadolint (config: .hadolint.yaml)
+	$(HADOLINT) docker/Dockerfile
+
+$(HADOLINT):
+	$(FETCH_TOOL) $(HADOLINT_URL)/$(HADOLINT_ASSET) $(HADOLINT_SHA256) $@
+
+.PHONY: scan-image
+scan-image: temp/trivy-$(TRIVY_VERSION)/trivy ## (Linux) Fail if IMAGE has fixable HIGH or CRITICAL vulnerabilities (trivy)
+	@test -n "$(IMAGE)" || { echo "Set IMAGE, e.g. make scan-image IMAGE=fireflycons/hyperv-csi-plugin:0.1.0"; exit 1; }
+	temp/trivy-$(TRIVY_VERSION)/trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed --no-progress "$(IMAGE)"
+
+temp/trivy-$(TRIVY_VERSION)/trivy:
+	zbuild/make/fetch-tool.sh https://github.com/aquasecurity/trivy/releases/download/v$(TRIVY_VERSION)/trivy_$(TRIVY_VERSION)_Linux-64bit.tar.gz $(TRIVY_SHA256) temp/trivy-$(TRIVY_VERSION)/trivy.tar.gz
+	tar -xzf temp/trivy-$(TRIVY_VERSION)/trivy.tar.gz -C temp/trivy-$(TRIVY_VERSION) trivy
+	rm temp/trivy-$(TRIVY_VERSION)/trivy.tar.gz
