@@ -42,6 +42,7 @@ endif
 COMMIT_HASH = $(shell git rev-parse --short HEAD)
 GOVULNCHECK_VERSION = v1.10.0
 ACTIONLINT_VERSION = v1.7.12
+SHFMT_VERSION = v3.12.0
 # ZIZMOR_VERSION is also set in .github/workflows/push.yml (zizmor-action).
 ZIZMOR_VERSION = 1.33.1
 
@@ -233,3 +234,12 @@ temp/actionlint-$(ACTIONLINT_VERSION)/actionlint:
 zizmor: ## (Linux) zizmor security audit of the workflows (needs zizmor $(ZIZMOR_VERSION) in bin/ or on PATH)
 	@PATH="$(CURDIR)/bin:$$PATH"; command -v zizmor >/dev/null || { echo "zizmor not found: install $(ZIZMOR_VERSION) into bin/ (https://github.com/zizmorcore/zizmor/releases)"; exit 1; }
 	@PATH="$(CURDIR)/bin:$$PATH" zizmor --offline --no-progress .github/workflows/
+
+.PHONY: lint-shell
+lint-shell: temp/shfmt-$(SHFMT_VERSION)/shfmt ## (Linux) shellcheck and shfmt (style from .editorconfig) on the shell scripts
+	@PATH="$(CURDIR)/bin:$$PATH"; command -v shellcheck >/dev/null || { echo "shellcheck not found: install it into bin/ or on PATH"; exit 1; }
+	@git ls-files -z '*.sh' '*.bash' | PATH="$(CURDIR)/bin:$$PATH" xargs -0 shellcheck
+	@git ls-files -z '*.sh' '*.bash' | xargs -0 temp/shfmt-$(SHFMT_VERSION)/shfmt -d
+
+temp/shfmt-$(SHFMT_VERSION)/shfmt:
+	GOBIN="$(CURDIR)/temp/shfmt-$(SHFMT_VERSION)" go install mvdan.cc/sh/v3/cmd/shfmt@$(SHFMT_VERSION)

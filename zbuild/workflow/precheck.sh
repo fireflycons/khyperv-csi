@@ -9,7 +9,7 @@ echo "Commit message: $COMMIT_MSG"
 # Check for NO-CI
 if echo "$COMMIT_MSG" | grep -iq "NO[_-]CI"; then
     echo "NO-CI found in commit message. Skipping."
-    echo "skip=true" >> $GITHUB_OUTPUT
+    echo "skip=true" >> "$GITHUB_OUTPUT"
     exit 0
 fi
 
@@ -21,9 +21,9 @@ echo "$CHANGED"
 # If all changed files are markdown
 if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -vqE '\.md$'; then
     echo "Only markdown files changed. Skipping."
-    echo "skip=true" >> $GITHUB_OUTPUT
+    echo "skip=true" >> "$GITHUB_OUTPUT"
     exit 0
 fi
 
 echo "No skip conditions met."
-echo "skip=false" >> $GITHUB_OUTPUT
+echo "skip=false" >> "$GITHUB_OUTPUT"

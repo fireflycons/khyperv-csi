@@ -1,5 +1,9 @@
+#!/usr/bin/env sh
+# Repository git settings for this project. Run once after cloning.
+set -e
+
 # Always normalize to LF in the repo; convert to CRLF only when checking out on Windows
-git config core.autocrlf input        # (Linux/macOS)
+git config core.autocrlf input # (Linux/macOS)
 
 # Preserve executable bits correctly (important for scripts)
 git config core.fileMode true

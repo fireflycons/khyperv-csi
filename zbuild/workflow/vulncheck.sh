@@ -20,6 +20,7 @@ fi
 embed_go=cmd/khypervprovider/psmodule/module_embed.go
 nupkg="$(dirname "$embed_go")/$(sed -n 's#^//go:embed \(.*\.nupkg\)$#\1#p' "$embed_go")"
 created=""
+# shellcheck disable=SC2329 # called by the EXIT trap
 cleanup() {
     if [[ -n "$created" ]]; then
         rm -f "$created"

@@ -15,7 +15,7 @@ fi
 tag=$1
 url=${2%/}
 
-if prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "${tag}^" 2>/dev/null); then
+if prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "${tag}^" 2> /dev/null); then
     echo "## Changes since ${prev}"
     range="${prev}..${tag}"
 else

@@ -60,8 +60,9 @@ jobs:
       - name: helm-lint
         run: helm lint --set controller.apiKey=meh --set controller.serviceUrl=http://example.com chart
 
-  # Lint the workflows: actionlint (shellcheck, preinstalled on the runner,
-  # checks run: scripts) and zizmor's security audit (config: .github/zizmor.yml).
+  # Lint the workflows and shell scripts: actionlint (shellcheck, preinstalled
+  # on the runner, checks run: scripts), shellcheck and shfmt on the *.sh files,
+  # and zizmor's security audit (config: .github/zizmor.yml).
   workflow-lint:
     needs: precheck
     if: ${{ needs.precheck.outputs.skip != 'true' }}
@@ -79,6 +80,9 @@ jobs:
 
       - name: actionlint
         run: make actionlint
+
+      - name: shellcheck and shfmt
+        run: make lint-shell
 
       - name: zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2

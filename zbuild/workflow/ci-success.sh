@@ -7,10 +7,10 @@ set -euo pipefail
 
 : "${NEEDS:?NEEDS must hold the needs context as JSON}"
 
-jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
 
-precheck=$(jq -r '.precheck.result // "missing"' <<<"$NEEDS")
-skip=$(jq -r '.precheck.outputs.skip // ""' <<<"$NEEDS")
+precheck=$(jq -r '.precheck.result // "missing"' <<< "$NEEDS")
+skip=$(jq -r '.precheck.outputs.skip // ""' <<< "$NEEDS")
 
 if [[ "$precheck" != "success" ]]; then
     echo "::error::precheck did not succeed (result: $precheck)"
@@ -25,12 +25,12 @@ fi
 
 failed=$(jq -r --argjson ok "$allowed" \
     'to_entries[] | select(.key != "precheck") | select(.value.result as $r | $ok | index($r) | not) | "\(.key) (\(.value.result))"' \
-    <<<"$NEEDS")
+    <<< "$NEEDS")
 
 if [[ -n "$failed" ]]; then
     while IFS= read -r job; do
         echo "::error::job did not succeed: $job"
-    done <<<"$failed"
+    done <<< "$failed"
     exit 1
 fi
 

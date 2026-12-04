@@ -5,3 +5,7 @@ end_of_line = lf
 
 [*.sh]
 end_of_line = lf
+# Also read by shfmt (make lint-shell).
+indent_style = space
+indent_size = 4
+space_redirects = true
