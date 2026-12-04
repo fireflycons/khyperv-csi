@@ -24,6 +24,22 @@ jobs:
         shell: powershell
         run: ./powershell-modules/Invoke-Tests.ps1 -InstallDependencies
 
+  # Known vulnerabilities reachable from the code, in dependencies and the Go
+  # standard library, for both the Linux and Windows builds.
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: govulncheck
+        run: make vulncheck
+
   windows-service:
     needs: powershell-module
     runs-on: windows-2022
@@ -84,6 +100,7 @@ jobs:
     needs:
     - windows-service
     - linux-csi-driver
+    - vulncheck
     runs-on: ubuntu-latest
     env:
       DOCKER_PAT: ${{ secrets.DOCKERHUB_PAT }}

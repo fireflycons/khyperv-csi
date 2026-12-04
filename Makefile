@@ -40,6 +40,7 @@ else
 
 endif
 COMMIT_HASH = $(shell git rev-parse --short HEAD)
+GOVULNCHECK_VERSION = v1.10.0
 
 .PHONY: help
 
@@ -210,3 +211,7 @@ lint: $(LINT_TARGETS) temp/golangci-lint.ok	## Run linter over source code
 fmt: ## Format Go source (gofmt, goimports) and tidy go.mod
 	golangci-lint fmt
 	go mod tidy
+
+.PHONY: vulncheck
+vulncheck: ## (Linux) Check the Linux and Windows builds for known vulnerabilities (govulncheck)
+	@zbuild/workflow/vulncheck.sh

@@ -38,6 +38,7 @@ Run everything through the Makefile; `make help` lists the targets.
 
 - `make test`: runs the tests for the host OS only. Windows-tagged packages (`cmd/khypervprovider`, `internal/windows/...`) are tested only on Windows, which in practice means the CI `windows-service` job. Those tests run the real PowerShell module.
 - `make fmt`: formats Go code (gofmt, plus goimports with this module's imports grouped last) and runs `go mod tidy`. `make lint` and CI fail on unformatted code, and CI also runs `go mod tidy -diff`.
+- `make vulncheck` (Linux): runs govulncheck (pinned in the Makefile) over the Linux and Windows builds, covering dependencies and the standard library. CI runs it on every push and before a release.
 - `make lint`: runs golangci-lint (config in `.golangci.yml`). On Linux you can also lint the Windows code with `GOOS=windows golangci-lint run ./internal/...`.
 - `make test-powershell` (or `pwsh -File powershell-modules/Invoke-Tests.ps1`): runs PSScriptAnalyzer, then the Pester unit tests for the PowerShell module. Hyper-V is mocked, so it runs on Linux too. See [powershell-modules/README.md](powershell-modules/README.md) for how the stubs and fake work. CI runs it under pwsh on Linux and Windows, and under Windows PowerShell 5.1.
 - `make executable`: builds the binary for the host OS.

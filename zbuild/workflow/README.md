@@ -7,5 +7,6 @@ These workflows are used in github actions since running the make targets for so
 |---|---|---|
 | `precheck.sh` | push | Sets `skip=true` for doc-only or `NO_CI` commits |
 | `ci-success.sh` | push | The `ci-success` gate: fails unless every job passed (or all were skipped by precheck). Reads `NEEDS` |
+| `vulncheck.sh` | `make vulncheck` (push, release) | govulncheck for the Linux and Windows builds, with a placeholder for the embedded module package |
 | `release-notes.sh <tag> <repo-url>` | release | Markdown list of non-merge commits since the previous `v*.*.*` tag, each linked |
 | `gh-*.ps1` | push, release | Build and test the Windows service and PowerShell module |

@@ -53,6 +53,24 @@ jobs:
       - name: helm-lint
         run: helm lint --set controller.apiKey=meh --set controller.serviceUrl=http://example.com chart
 
+  # Known vulnerabilities reachable from the code, in dependencies and the Go
+  # standard library, for both the Linux and Windows builds.
+  vulncheck:
+    needs: precheck
+    if: ${{ needs.precheck.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: govulncheck
+        run: make vulncheck
+
   # Lint (PSScriptAnalyzer) and unit test (Pester) the PowerShell module.
   # Hyper-V is mocked, so this runs anywhere. The Windows PowerShell 5.1 leg
   # matters: the service falls back to powershell.exe when pwsh is absent.
@@ -147,6 +165,7 @@ jobs:
       - powershell-module
       - windows-service
       - linux-csi-driver
+      - vulncheck
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
