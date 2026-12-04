@@ -40,10 +40,13 @@ When you change a route or a response, update the fixtures and both tests. When 
 
 Run everything through the Makefile; `make help` lists the targets.
 
+- `make install-tools` installs the developer tools that `make` can install, and `make check-tools` (Linux) reports which are missing. [zbuild/make/README.md](zbuild/make/README.md) lists them all. `gh` is needed to create the PR.
+- `make lint-all` (Linux) runs every linter below, the PowerShell analyzer and tests, and `make vulncheck`.
+
 - `make test`: runs the tests for the host OS only. Windows-tagged packages (`cmd/khypervprovider`, `internal/windows/...`) are tested only on Windows, which in practice means the CI `windows-service` job. Those tests run the real PowerShell module.
 - `make fmt`: formats Go code (gofmt, plus goimports with this module's imports grouped last) and runs `go mod tidy`. `make lint` and CI fail on unformatted code, and CI also runs `go mod tidy -diff`.
 - `make vulncheck` (Linux): runs govulncheck (pinned in the Makefile) over the Linux and Windows builds, covering dependencies and the standard library. CI runs it on every push and before a release.
-- `make lint-workflows` (Linux): runs actionlint (with shellcheck on `run:` scripts if it is in `bin/` or on PATH) and zizmor (config in `.github/zizmor.yml`; install zizmor into `bin/`). CI runs both in the `workflow-lint` job.
+- `make lint-workflows` (Linux): runs actionlint (with shellcheck on `run:` scripts if it is in `bin/` or on PATH) and zizmor over the workflows and `.github/dependabot.yml` (config in `.github/zizmor.yml`; `make install-tools` puts shellcheck and zizmor in `bin/`). CI runs both in the `workflow-lint` job.
 - `make lint-shell` (Linux): runs shellcheck and shfmt on the shell scripts. shfmt takes its style from `.editorconfig` (4 spaces, spaced redirects); fix formatting with `temp/shfmt-<ver>/shfmt -w`.
 - `make lint-docker`: runs hadolint on `docker/Dockerfile` (config `.hadolint.yaml`). It downloads a pinned hadolint and checks its SHA-256 (`zbuild/make/fetch-tool.sh`, or `fetch-tool.ps1` on Windows). CI runs it in the `workflow-lint` job.
 - `make scan-image IMAGE=<ref>` (Linux): runs trivy (pinned and checksum-verified the same way) on an image, and fails on fixable HIGH or CRITICAL vulnerabilities. The release workflow runs it before pushing the image.

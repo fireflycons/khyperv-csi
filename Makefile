@@ -44,6 +44,12 @@ GOVULNCHECK_VERSION = v1.10.0
 ACTIONLINT_VERSION = v1.7.12
 SHFMT_VERSION = v3.12.0
 KUBECONFORM_VERSION = v0.8.0
+SHELLCHECK_VERSION = v0.12.0
+SHELLCHECK_SHA256 = 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
+ZIZMOR_SHA256 = 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+# The swag CLI matches the swag library in go.mod, so regenerated docs match it.
+SWAG_VERSION = $(word 2,$(shell go list -m github.com/swaggo/swag))
+unexport SWAG_VERSION
 TRIVY_VERSION = 0.77.0
 TRIVY_SHA256 = c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
 HADOLINT_VERSION = v2.15.1
@@ -115,13 +121,45 @@ else
 endif
 
 .PHONY: install-tools
-install-tools: bin/$(MOCKERY)  ## Install build tools
+ifeq ($(detected_OS),Windows)
+install-tools: bin/$(MOCKERY) swag $(HADOLINT) ## Install the build and lint tools (see zbuild/make/README.md)
+else
+install-tools: bin/$(MOCKERY) swag bin/shellcheck bin/zizmor $(HADOLINT) \
+	temp/actionlint-$(ACTIONLINT_VERSION)/actionlint temp/shfmt-$(SHFMT_VERSION)/shfmt \
+	temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform temp/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck \
+	temp/trivy-$(TRIVY_VERSION)/trivy ## Install the build and lint tools (see zbuild/make/README.md)
+endif
+
+.PHONY: check-tools
+check-tools: ## (Linux) Report which developer tools are missing
+	@zbuild/make/check-tools.sh
+
+.PHONY: swag
+swag: ## Install the swag CLI at the go.mod version (go install, into GOBIN)
+	go install github.com/swaggo/swag/cmd/swag@$(SWAG_VERSION)
+
+# shellcheck and zizmor go into bin/, where the lint targets look first. An
+# existing copy is kept: delete it to install the pinned version.
+bin/shellcheck:
+	zbuild/make/fetch-tool.sh https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/shellcheck-$(SHELLCHECK_VERSION).linux.x86_64.tar.gz $(SHELLCHECK_SHA256) temp/shellcheck.tar.gz
+	mkdir -p bin
+	tar -xzf temp/shellcheck.tar.gz -C bin --strip-components=1 shellcheck-$(SHELLCHECK_VERSION)/shellcheck
+	rm temp/shellcheck.tar.gz
+
+bin/zizmor:
+	zbuild/make/fetch-tool.sh https://github.com/zizmorcore/zizmor/releases/download/v$(ZIZMOR_VERSION)/zizmor-x86_64-unknown-linux-gnu.tar.gz $(ZIZMOR_SHA256) temp/zizmor.tar.gz
+	mkdir -p bin
+	tar -xzf temp/zizmor.tar.gz -C bin zizmor
+	rm temp/zizmor.tar.gz
+
+temp/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck:
+	GOBIN="$(CURDIR)/temp/govulncheck-$(GOVULNCHECK_VERSION)" go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
 
 ##@ Build
 
 # ------------ MOCKS -------------
-temp/mocks.build: install-tools $(MOCK_TARGETS) go.mod
+temp/mocks.build: bin/$(MOCKERY) $(MOCK_TARGETS) go.mod
 ifeq ($(detected_OS),Windows)
 	@if not exist temp mkdir temp
 else
@@ -232,6 +270,9 @@ lint-windows: powershell temp/golangci-lint.ok
 .PHONY: lint
 lint: $(LINT_TARGETS) temp/golangci-lint.ok	## Run linter over source code
 
+.PHONY: lint-all
+lint-all: lint test-powershell lint-chart lint-workflows lint-shell lint-docker vulncheck ## (Linux) Run every linter, the PowerShell analyzer and tests, and vulncheck
+
 .PHONY: fmt
 fmt: ## Format Go source (gofmt, goimports) and tidy go.mod
 	golangci-lint fmt
@@ -252,13 +293,13 @@ temp/actionlint-$(ACTIONLINT_VERSION)/actionlint:
 	GOBIN="$(CURDIR)/temp/actionlint-$(ACTIONLINT_VERSION)" go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
 
 .PHONY: zizmor
-zizmor: ## (Linux) zizmor security audit of the workflows (needs zizmor $(ZIZMOR_VERSION) in bin/ or on PATH)
-	@PATH="$(CURDIR)/bin:$$PATH"; command -v zizmor >/dev/null || { echo "zizmor not found: install $(ZIZMOR_VERSION) into bin/ (https://github.com/zizmorcore/zizmor/releases)"; exit 1; }
-	@PATH="$(CURDIR)/bin:$$PATH" zizmor --offline --no-progress .github/workflows/
+zizmor: ## (Linux) zizmor security audit of the workflows and dependabot.yml (zizmor $(ZIZMOR_VERSION) in bin/ or on PATH)
+	@PATH="$(CURDIR)/bin:$$PATH"; command -v zizmor >/dev/null || { echo "zizmor not found: run make install-tools"; exit 1; }
+	@PATH="$(CURDIR)/bin:$$PATH" zizmor --offline --no-progress .github/
 
 .PHONY: lint-shell
 lint-shell: temp/shfmt-$(SHFMT_VERSION)/shfmt ## (Linux) shellcheck and shfmt (style from .editorconfig) on the shell scripts
-	@PATH="$(CURDIR)/bin:$$PATH"; command -v shellcheck >/dev/null || { echo "shellcheck not found: install it into bin/ or on PATH"; exit 1; }
+	@PATH="$(CURDIR)/bin:$$PATH"; command -v shellcheck >/dev/null || { echo "shellcheck not found: run make install-tools"; exit 1; }
 	@git ls-files -z '*.sh' '*.bash' | PATH="$(CURDIR)/bin:$$PATH" xargs -0 shellcheck
 	@git ls-files -z '*.sh' '*.bash' | xargs -0 temp/shfmt-$(SHFMT_VERSION)/shfmt -d
 
