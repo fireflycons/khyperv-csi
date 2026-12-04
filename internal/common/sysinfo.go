@@ -11,12 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/host"
 	"github.com/shirou/gopsutil/v3/mem"
 	"golang.org/x/mod/semver"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 // LatestRelease holds minimal release info from GitHub API.

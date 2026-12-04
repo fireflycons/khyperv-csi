@@ -5,10 +5,11 @@ package controller
 import (
 	"os"
 
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
-	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 )
 
 func (s *ControllerTestSuite) TestDelete() {

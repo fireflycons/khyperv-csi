@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 type PowershellTestSuite struct {

@@ -39,6 +39,9 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:

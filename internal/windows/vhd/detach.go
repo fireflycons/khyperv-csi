@@ -5,9 +5,10 @@ package vhd
 import (
 	"errors"
 
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
-	"google.golang.org/grpc/codes"
 )
 
 // Detach detaches the disk from the VM. It succeeds if the disk or the VM

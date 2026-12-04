@@ -12,16 +12,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gin-gonic/gin"
+	"github.com/julien040/go-ternary"
+	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/logging"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/controller"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/swaggerui"
-	"github.com/gin-gonic/gin"
-	"github.com/julien040/go-ternary"
-	"github.com/sirupsen/logrus"
-	"google.golang.org/grpc/codes"
 
 	swaggerfiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"

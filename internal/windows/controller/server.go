@@ -6,13 +6,14 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/gin-gonic/gin"
+	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
-	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus"
-	"google.golang.org/grpc/codes"
 )
 
 // ControllerServer implements the backend in Hyper-V land

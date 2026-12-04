@@ -5,10 +5,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
 )
 
 func (s *ClientTestSuite) TestCreateVolume() {

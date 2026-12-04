@@ -3,8 +3,9 @@
 package powershell
 
 import (
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
 )
 
 // RunnerError represents an error raised from code in the PowerShell module

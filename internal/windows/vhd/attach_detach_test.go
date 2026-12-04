@@ -5,10 +5,11 @@ package vhd
 import (
 	"strings"
 
-	"github.com/fireflycons/hypervcsi/internal/models"
-	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models"
+	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 )
 
 func (s *VHDTestSuite) TestAttachDetach() {

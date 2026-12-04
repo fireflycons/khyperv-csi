@@ -10,12 +10,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
-	"github.com/fireflycons/hypervcsi/internal/models"
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
+	"github.com/fireflycons/hypervcsi/internal/models"
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
 )
 
 // newRouteTestRouter registers the handlers on the same routes as the service.

@@ -9,9 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
 )
 
 // Test all code paths of the execute method called

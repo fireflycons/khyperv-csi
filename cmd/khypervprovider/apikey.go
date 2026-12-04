@@ -9,8 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"golang.org/x/sys/windows"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 const (

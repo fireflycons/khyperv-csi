@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/stretchr/testify/mock"
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
-	"github.com/stretchr/testify/mock"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *ControllerTestSuite) TestCreate() {

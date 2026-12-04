@@ -26,8 +26,9 @@ package main
 import (
 	"log"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/spf13/cobra"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 // rootCmd represents the base command when called without any subcommands

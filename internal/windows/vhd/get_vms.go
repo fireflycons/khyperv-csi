@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
-	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 )
 
 // GetVMs lists all the VMs defined by Hyper-V

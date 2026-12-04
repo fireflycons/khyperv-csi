@@ -3,11 +3,12 @@
 package controller
 
 import (
+	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
-	"github.com/sirupsen/logrus"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *controllerServer) GetVolume(name string) (*rest.GetVolumeResponse, error) {

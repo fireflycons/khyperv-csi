@@ -206,3 +206,7 @@ lint-windows: powershell temp/golangci-lint.ok
 .PHONY: lint
 lint: $(LINT_TARGETS) temp/golangci-lint.ok	## Run linter over source code
 
+.PHONY: fmt
+fmt: ## Format Go source (gofmt, goimports) and tidy go.mod
+	golangci-lint fmt
+	go mod tidy

@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"syscall"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sys/windows/svc/debug"
 	"golang.org/x/sys/windows/svc/eventlog"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 type WinEventLogHook struct {

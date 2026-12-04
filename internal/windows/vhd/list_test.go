@@ -9,9 +9,10 @@ import (
 	"strings"
 
 	. "github.com/ahmetb/go-linq/v3"
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *VHDTestSuite) TestList() {

@@ -26,8 +26,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/internal/hyperv"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/fireflycons/hypervcsi/internal/hyperv"
 )
 
 const hvHealthCheckerName = "hyper-v"

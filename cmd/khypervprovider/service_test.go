@@ -8,10 +8,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 const testApiKey = "0f8fad5b-d9cb-469f-a165-70867728950e" //nolint:gosec // test fixture, not a real credential

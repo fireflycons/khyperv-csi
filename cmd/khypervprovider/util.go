@@ -10,10 +10,11 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 var stateMap = map[svc.State]string{

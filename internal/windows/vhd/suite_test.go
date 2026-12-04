@@ -14,12 +14,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/suite"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/fireflycons/hypervcsi/internal/windows/win32"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/suite"
 )
 
 // VHDTestSuite tests low-level interaction with Hyper-V.

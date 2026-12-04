@@ -3,9 +3,10 @@
 package vhd
 
 import (
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *VHDTestSuite) TestGet() {

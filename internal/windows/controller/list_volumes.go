@@ -3,11 +3,12 @@
 package controller
 
 import (
+	"github.com/sirupsen/logrus"
+
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
-	"github.com/sirupsen/logrus"
 )
 
 // ListVolumes returns a page of the volumes in the PV store, in the

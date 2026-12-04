@@ -18,6 +18,7 @@ import (
 	"time"
 
 	. "github.com/ahmetb/go-linq/v3"
+
 	"github.com/fireflycons/hypervcsi/internal/windows/win32"
 )
 

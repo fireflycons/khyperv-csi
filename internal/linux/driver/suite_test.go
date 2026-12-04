@@ -5,8 +5,9 @@ package driver
 import (
 	"testing"
 
-	"github.com/fireflycons/hypervcsi/internal/common"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/fireflycons/hypervcsi/internal/common"
 )
 
 type driverTestSuite struct {

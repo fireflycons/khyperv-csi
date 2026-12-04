@@ -3,9 +3,10 @@
 package controller
 
 import (
+	"github.com/stretchr/testify/mock"
+
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
-	"github.com/stretchr/testify/mock"
 )
 
 func (s *ControllerTestSuite) TestListVms() {

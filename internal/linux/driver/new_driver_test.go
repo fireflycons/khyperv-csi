@@ -7,8 +7,9 @@ import (
 	"errors"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
-	"github.com/fireflycons/hypervcsi/internal/linux/kvp"
 	"github.com/sirupsen/logrus"
+
+	"github.com/fireflycons/hypervcsi/internal/linux/kvp"
 )
 
 // staticMetadata is a kvp.MetadataService that returns fixed values.

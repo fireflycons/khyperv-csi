@@ -29,10 +29,11 @@ import (
 	"log"
 	"os"
 
-	"github.com/fireflycons/hypervcsi/cmd/shared"
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/svc"
+
+	"github.com/fireflycons/hypervcsi/cmd/shared"
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 var (

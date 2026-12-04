@@ -11,10 +11,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fireflycons/hypervcsi/internal/external_mocks/mock_shell"
-	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/fireflycons/hypervcsi/internal/external_mocks/mock_shell"
+	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 )
 
 type ControllerTestSuite struct {

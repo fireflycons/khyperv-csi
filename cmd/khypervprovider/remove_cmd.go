@@ -11,12 +11,13 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/eventlog"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 var removeCmd = &cobra.Command{

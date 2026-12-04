@@ -10,11 +10,12 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/sirupsen/logrus"
+	"github.com/spf13/cobra"
+
 	"github.com/fireflycons/hypervcsi/cmd/shared"
 	"github.com/fireflycons/hypervcsi/internal/linux/driver"
 	"github.com/fireflycons/hypervcsi/internal/linux/kvp"
-	"github.com/sirupsen/logrus"
-	"github.com/spf13/cobra"
 )
 
 var (

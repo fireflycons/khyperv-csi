@@ -5,10 +5,11 @@ package controller
 import (
 	"os"
 
+	"github.com/stretchr/testify/mock"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
-	"github.com/stretchr/testify/mock"
 )
 
 func (s *ControllerTestSuite) TestGetVolume() {
