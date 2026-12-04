@@ -2,3 +2,10 @@
 
 These workflows are used in github actions since running the make targets for some reason take four hours!
 
+
+| Script | Used by | Purpose |
+|---|---|---|
+| `precheck.sh` | push | Sets `skip=true` for doc-only or `NO_CI` commits |
+| `ci-success.sh` | push | The `ci-success` gate: fails unless every job passed (or all were skipped by precheck). Reads `NEEDS` |
+| `release-notes.sh <tag> <repo-url>` | release | Markdown list of non-merge commits since the previous `v*.*.*` tag, each linked |
+| `gh-*.ps1` | push, release | Build and test the Windows service and PowerShell module |

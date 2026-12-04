@@ -55,4 +55,5 @@ Run everything through the Makefile; `make help` lists the targets.
 - Pester tests for known, not-yet-fixed bugs are tagged `KnownBug` and skipped. Unskip them in the fixing change.
 - Lint suppressions use `//nolint:<linter> // reason`.
 - The version comes from `VERSION.txt`, read by `zbuild/workflow/gh-funcs.ps1` (a `v*.*.*` tag overrides it). Release builds also stamp it on the chart.
-- Releases come from `v*.*.*` tags (`.github/workflows/release.yml`). They build both binaries, push `fireflycons/hyperv-csi-plugin:<ver>` and package the chart.
+- Releases come from `v*.*.*` tags (`.github/workflows/release.yml`). They build both binaries, push `fireflycons/hyperv-csi-plugin:<ver>` and package the chart. Release notes list every non-merge commit since the previous tag (`zbuild/workflow/release-notes.sh`).
+- Merging to `master` needs a PR and a passing `ci-success` check; admins may bypass. `ci-success` (in `push.yml`, logic in `zbuild/workflow/ci-success.sh`) is the only required check, so add any new job to its `needs`. The ruleset is kept in `.github/rulesets/master.json`. Apply it with `gh api --method POST repos/fireflycons/khyperv-csi/rulesets --input .github/rulesets/master.json`, or update it with `--method PUT repos/fireflycons/khyperv-csi/rulesets/<id>`.

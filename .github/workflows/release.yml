@@ -18,7 +18,7 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Lint and test
         shell: powershell
@@ -31,10 +31,10 @@ jobs:
       GO111MODULE: "on"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -46,7 +46,7 @@ jobs:
         shell: powershell
 
       - name: 'Upload Artifact'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-service
           path: ${{ env.ARTIFACT }}
@@ -58,10 +58,10 @@ jobs:
       GO111MODULE: "on"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -74,7 +74,7 @@ jobs:
           make executable
 
       - name: 'Upload Artifact'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-csi-driver
           path: ${{ env.ARTIFACT }}
@@ -89,22 +89,22 @@ jobs:
       DOCKER_PAT: ${{ secrets.DOCKERHUB_PAT }}
     steps:
       - name: Install Helm
-        uses: azure/setup-helm@v4.3.0
+        uses: azure/setup-helm@v5
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Docker login
         run: |
           docker login -u fireflycons --password-stdin <<< $DOCKER_PAT
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: 'Download Artifacts'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: ./
 
@@ -121,28 +121,10 @@ jobs:
           tag=${GITHUB_REF_NAME##v}
           docker push fireflycons/hyperv-csi-plugin:$tag
 
-      - name: Get previous tag
-        id: prev_tag
-        run: |
-          if git describe --tags --abbrev=0 --exclude "$(git describe --tags --abbrev=0)" 2>/dev/null; then
-            echo "tag=$(git describe --tags --abbrev=0 --exclude "$(git describe --tags --abbrev=0)")" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Generate release notes
-        id: notes
-        run: |
-          if [ -n "${{ steps.prev_tag.outputs.tag }}" ]; then
-            echo "## Changes since ${{ steps.prev_tag.outputs.tag }}" > notes.md
-            git log ${{ steps.prev_tag.outputs.tag }}..HEAD --pretty=format:"- %h %s" >> notes.md
-          else
-            echo "## All commits to date" > notes.md
-            git log --pretty=format:"- %h %s" >> notes.md
-          fi
-          echo "notes<<EOF" >> "$GITHUB_OUTPUT"
-          cat notes.md >> "$GITHUB_OUTPUT"
-          echo -e "\nEOF" >> "$GITHUB_OUTPUT"
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: zbuild/workflow/release-notes.sh "$GITHUB_REF_NAME" "$REPO_URL" > notes.md
 
       - name: Prepare Artifacts
         run: |
@@ -160,11 +142,11 @@ jobs:
           mv *.tgz ./dist/
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ github.ref_name }}
-          body: ${{ steps.notes.outputs.notes }}
+          body_path: notes.md
           files: |
             dist/*
         env:

@@ -14,7 +14,7 @@ jobs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 2  # so we can diff against previous commit
 
@@ -29,10 +29,10 @@ jobs:
       GO111MODULE: "on"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -40,12 +40,12 @@ jobs:
         run: go mod download
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
 
       - name: Install Helm
-        uses: azure/setup-helm@v4.3.0
+        uses: azure/setup-helm@v5
 
       - name: helm-lint
         run: helm lint --set controller.apiKey=meh --set controller.serviceUrl=http://example.com chart
@@ -76,14 +76,14 @@ jobs:
         shell: ${{ matrix.shell }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Lint and test
         run: ./powershell-modules/Invoke-Tests.ps1 -InstallDependencies
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: powershell-test-results-${{ matrix.name }}
           path: powershell-modules/TestResults
@@ -98,10 +98,10 @@ jobs:
       GO111MODULE: "on"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -119,10 +119,10 @@ jobs:
       GO111MODULE: "on"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -132,3 +132,24 @@ jobs:
       - name: Test
         run: make test
 
+
+  # The single required status check for merging (see .github/rulesets/master.json).
+  # It passes only when every other job succeeded, or when precheck chose to skip
+  # them (doc-only or NO_CI commits). New jobs must be added to needs.
+  ci-success:
+    if: ${{ always() }}
+    needs:
+      - precheck
+      - lint
+      - powershell-module
+      - windows-service
+      - linux-csi-driver
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Check job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: zbuild/workflow/ci-success.sh
