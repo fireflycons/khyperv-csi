@@ -89,17 +89,15 @@ func doInstall() error { //nolint:gocyclo // not worth splitting up
 	}
 
 	if pvDirectoryFlag != "" {
-		//nolint:govet // intentional redeclaration of err
-		if err := os.MkdirAll(pvDirectoryFlag, 0755); err != nil {
-			if !errors.Is(err, os.ErrExist) {
-				return fmt.Errorf("cannot create directory %s: %w", pvDirectoryFlag, err)
-			}
+		var pvDirectory string
+		if pvDirectory, err = preparePVDirectory(pvDirectoryFlag); err != nil {
+			return err
 		}
 
 		serviceArgs = append(
 			serviceArgs, []string{
 				"--directory",
-				pvDirectoryFlag,
+				pvDirectory,
 			}...)
 	}
 
@@ -232,6 +230,23 @@ Service Endpoint: %s
 	)
 
 	return nil
+}
+
+// preparePVDirectory resolves the PV directory to an absolute path and creates it.
+// The service runs with a different working directory (System32), so a relative
+// path given at install time must be fixed before it goes into the service arguments.
+func preparePVDirectory(dir string) (string, error) {
+
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("cannot resolve directory %s: %w", dir, err)
+	}
+
+	if err := os.MkdirAll(absDir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
+		return "", fmt.Errorf("cannot create directory %s: %w", absDir, err)
+	}
+
+	return absDir, nil
 }
 
 func startService(s *mgr.Service) error {
