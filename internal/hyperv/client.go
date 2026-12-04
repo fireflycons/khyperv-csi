@@ -206,7 +206,7 @@ func (c client) ExpandVolume(ctx context.Context, volumeId string, sizeBytes int
 		Path: "volume/" + volumeId + "/size/" + strconv.FormatInt(sizeBytes, 10),
 	})
 
-	return apiCall[*rest.ExpandVolumeResponse](ctx, c, "create volume", target, "PUT")
+	return apiCall[*rest.ExpandVolumeResponse](ctx, c, "expand volume", target, "PUT")
 }
 
 // HealthCheck performs a basic check on the backend REST service

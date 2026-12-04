@@ -4,7 +4,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"os"
 	"os/signal"
 	"strconv"
@@ -31,10 +31,16 @@ var (
 
 var rootCmd = &cobra.Command{
 	Use:   "hyperv-csi-plugin",
-	Short: "Kubernetes Hyper-V CSI Windows Service",
+	Short: "Kubernetes CSI driver for Hyper-V VHDX volumes",
 	Long: `
-The without arguments form is intended to be invoked by the Windows service control manager`,
-	Run: runDriver,
+Runs the CSI driver for persistent volumes backed by Hyper-V VHDX disks.
+
+It always serves the CSI node service, which formats and mounts the disks attached
+to this VM. When an API key is given (--api-key or API_KEY) it also serves the
+controller service, which creates, attaches and resizes disks through the
+khypervprovider Windows service at --url.`,
+	RunE:         runDriver,
+	SilenceUsage: true,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -117,7 +123,9 @@ func envOrDefaultBool(varname string, defaultValue bool) bool {
 	return defaultValue
 }
 
-func runDriver(*cobra.Command, []string) {
+// runDriver runs the driver until it is stopped by a signal. An error is returned,
+// and the process exits non-zero, if the driver cannot be created or fails.
+func runDriver(*cobra.Command, []string) error {
 
 	drv, err := driver.NewDriver(
 		&driver.NewDriverParams{
@@ -141,7 +149,7 @@ func runDriver(*cobra.Command, []string) {
 	)
 
 	if err != nil {
-		log.Fatalln(err)
+		return err
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -155,7 +163,8 @@ func runDriver(*cobra.Command, []string) {
 	}()
 
 	if err := drv.Run(ctx); err != nil {
-		log.Printf("Failed to start driver: %v", err)
+		return fmt.Errorf("driver failed: %w", err)
 	}
 
+	return nil
 }

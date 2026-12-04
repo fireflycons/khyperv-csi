@@ -245,7 +245,7 @@ func (d *Driver) ControllerExpandVolume(ctx context.Context, req *csi.Controller
 
 	resp, err := d.hypervClient.ExpandVolume(ctx, req.VolumeId, resizeBytes)
 	if err != nil {
-		return nil, processErrorReturn(err, log, "controller_expand_volume - expand vaolume failed")
+		return nil, processErrorReturn(err, log, "controller_expand_volume - expand volume failed")
 	}
 
 	log = log.WithField("new_volume_size", common.FormatBytes(resp.CapacityBytes))

@@ -249,7 +249,7 @@ func (d *Driver) Run(ctx context.Context) error {
 	}
 
 	// log response errors for better observability
-	errHandler := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	errHandler := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		//nolint:govet // intentional redeclaration of err
 		resp, err := handler(ctx, req)
 		if err != nil {
@@ -289,7 +289,9 @@ func (d *Driver) Run(ctx context.Context) error {
 	csi.RegisterControllerServer(d.srv, d)
 	csi.RegisterNodeServer(d.srv, d)
 
+	d.readyMu.Lock()
 	d.ready = true // we're now ready to go!
+	d.readyMu.Unlock()
 	d.log.WithFields(logrus.Fields{
 		"grpc_addr": grpcAddr,
 		"http_addr": d.debugAddr,

@@ -34,7 +34,7 @@ type VHDTestSuite struct {
 	vmStore string
 	vm      *rest.GetVMResponse
 	runner  powershell.Runner
-	logger  powershell.LogAdapter
+	logger  *powershell.LogAdapter
 }
 
 const (
@@ -94,7 +94,7 @@ func (s *VHDTestSuite) SetupSuite() {
 	}
 
 	s.runner = runner
-	s.logger = *switchableLog
+	s.logger = switchableLog
 
 	fp := filepath.Join(os.TempDir(), "khypervcsi-test", "disks")
 

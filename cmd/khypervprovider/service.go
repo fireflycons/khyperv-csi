@@ -173,10 +173,6 @@ func (s *hyperVService) runServer(changes chan<- svc.Status, cancel context.Canc
 	// Add Swagger
 	swaggerui.SwaggerInfo.BasePath = "/"
 
-	ginSwagger.WrapHandler(swaggerfiles.Handler,
-		ginSwagger.URL(fmt.Sprintf("http://localhost:%d/swagger/doc.json", portFlag)),
-		ginSwagger.DefaultModelsExpandDepth(-1))
-
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 	router.GET("/volume/:name", s.controller.HandleGetVolume)
 	router.POST("/volume/:name/size/:size", s.controller.HandleCreateVolume)

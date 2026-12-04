@@ -7,8 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 
+	"github.com/fireflycons/hypervcsi/internal/constants"
+	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/mock"
@@ -132,4 +135,27 @@ func (s *ControllerTestSuite) TestValidIdentifiersAreAccepted() {
 			s.Require().Equal(http.StatusNoContent, rec.Code, rec.Body.String())
 		})
 	}
+}
+
+func (s *ControllerTestSuite) TestExpandVolumeReturnsOK() {
+
+	const volID = "0F8FAD5B-D9CB-469F-A165-70867728950E"
+
+	disk := models.GetVHDResponse{Name: "pv1", DiskIdentifier: volID, Size: 5 * constants.MiB}
+	resized := disk
+	resized.Size = 10 * constants.MiB
+
+	// Disk is looked up, then resized
+	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(disk), "", nil).Once()
+	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(resized), "", nil).Once()
+
+	rec := httptest.NewRecorder()
+	s.newRouteTestRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/volume/"+volID+"/size/"+strconv.Itoa(10*constants.MiB), http.NoBody))
+
+	s.Require().Equal(http.StatusOK, rec.Code, rec.Body.String())
+
+	var body rest.ExpandVolumeResponse
+	s.Require().NoError(json.NewDecoder(rec.Body).Decode(&body))
+	s.Require().Equal(int64(10*constants.MiB), body.CapacityBytes)
+	s.Require().True(body.NodeExpansionRequired)
 }

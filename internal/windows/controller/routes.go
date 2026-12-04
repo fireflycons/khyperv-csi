@@ -290,7 +290,7 @@ func (s *controllerServer) HandleExpandVolume(ctx *gin.Context) {
 	}
 
 	resp, err := s.ExpandVolume(id, sizeBytes)
-	processResponse(ctx, resp, http.StatusCreated, err)
+	processResponse(ctx, resp, http.StatusOK, err)
 }
 
 // @BasePath		/

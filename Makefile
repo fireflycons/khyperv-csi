@@ -109,7 +109,7 @@ mocks: temp/mocks.build
 
 # ------------ SWAGGER -------------
 $(SWAGDIR)/swaggerui/docs.go: $(SWAGGERFILES)
-	swag fmt -g (SWAGDIR)/controller/routes.go
+	swag fmt -g $(SWAGDIR)/controller/routes.go
 	swag init -g $(SWAGDIR)/controller/routes.go --output $(SWAGDIR)/swaggerui
 
 .PHONY: swagger

@@ -3,6 +3,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
-	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/grpc/codes"
 )
@@ -112,7 +112,7 @@ func (s *ControllerTestSuite) TestCreateResourceExhausted() {
 	)
 
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
-	s.shell.EXPECT().Execute(mock.Anything).Return("", "RESOURCE_EXHAUSTED : Insufficient storage", vhd.ErrCapacityExhausted).Once()
+	s.shell.EXPECT().Execute(mock.Anything).Return("", "RESOURCE_EXHAUSTED : Insufficient storage", errors.New("exit status 1")).Once()
 
 	actual, err := s.server.CreateVolume("pv1", size)
 	s.Require().Nil(actual)
