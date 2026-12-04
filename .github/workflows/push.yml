@@ -47,7 +47,7 @@ jobs:
         uses: azure/setup-helm@v4.3.0
 
       - name: helm-lint
-        run: helm lint --set apiKey=meh --set controller.serviceUrl=http://example.com chart
+        run: helm lint --set controller.apiKey=meh --set controller.serviceUrl=http://example.com chart
 
   # Lint (PSScriptAnalyzer) and unit test (Pester) the PowerShell module.
   # Hyper-V is mocked, so this runs anywhere. The Windows PowerShell 5.1 leg

@@ -90,7 +90,7 @@ jobs:
         uses: azure/setup-helm@v4.3.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v3
 
       - name: Docker login
         run: |
@@ -154,7 +154,7 @@ jobs:
           zip -j "./dist/${service%.exe}_windows_amd64.zip" "./windows-service/${service}"
 
           rm -f *.tgz
-          helm package --app-version ${GITHUB_REF_NAME##v} chart
+          helm package --version ${GITHUB_REF_NAME##v} --app-version ${GITHUB_REF_NAME##v} chart
           mv *.tgz ./dist/
 
       - name: Create GitHub Release

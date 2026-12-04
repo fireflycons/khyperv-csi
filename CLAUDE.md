@@ -54,5 +54,5 @@ Run everything through the Makefile; `make help` lists the targets.
 - All PowerShell (module, tests, build scripts) must stay **Windows PowerShell 5.1 compatible**, because the service falls back to `powershell.exe` when `pwsh` isn't installed. That means no `??`, `?.`, ternary operator, `&&`/`||`, three-argument `Join-Path` or `-AsHashtable`, and ASCII-only files. PSScriptAnalyzer (`PSUseCompatibleSyntax`) checks this.
 - Pester tests for known, not-yet-fixed bugs are tagged `KnownBug` and skipped. Unskip them in the fixing change.
 - Lint suppressions use `//nolint:<linter> // reason`.
-- The version comes from `_VERSION .txt`. The filename contains a space; it is read by `zbuild/workflow/gh-funcs.ps1`.
+- The version comes from `VERSION.txt`, read by `zbuild/workflow/gh-funcs.ps1` (a `v*.*.*` tag overrides it). Release builds also stamp it on the chart.
 - Releases come from `v*.*.*` tags (`.github/workflows/release.yml`). They build both binaries, push `fireflycons/hyperv-csi-plugin:<ver>` and package the chart.
