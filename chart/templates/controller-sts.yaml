@@ -32,25 +32,21 @@ spec:
       {{- end }}
       priorityClassName: system-cluster-critical
       serviceAccount: csi-hv-controller-sa
+      # Nothing in the controller pod needs root: the plugin only reads the
+      # Hyper-V KVP files (mode 0644) and talks to the sidecars over a socket
+      # in an emptyDir.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: csi-hv-plugin
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-{{- if .Values.controller.caCert }}
-          command:
-          - /bin/sh
-          - -c
-          args:
-            - |
-              echo "Installing custom CA certs...";
-              cp /etc/hyperv-csi-plugin/ca.crt /usr/local/share/ca-certificates/ca.crt;
-              update-ca-certificates;
-              echo "Starting main app...";
-              exec /bin/{{ .Values.controller.executable }} {{ join " " $pluginArgs }}
-{{- else }}
           args:
 {{- range $pluginArgs }}
             - {{ . | quote }}
-{{- end }}
 {{- end }}
           env:
             - name: API_KEY
@@ -65,7 +61,19 @@ spec:
               value: {{ .Values.controller.serviceUrl }}
             - name: LOG_LEVEL
               value: "{{ .Values.controller.logLevel }}"
+{{- if .Values.controller.caCert }}
+            # Go adds the certificates in these directories to the image's CA
+            # bundle, so the root filesystem stays read-only.
+            - name: SSL_CERT_DIR
+              value: /etc/hyperv-csi-plugin
+{{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.controller.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: health
               containerPort: {{ .Values.controller.healthPort }}
@@ -101,7 +109,7 @@ spec:
 {{- if .Values.controller.caCert }}
             - name: ca-cert
               mountPath: /etc/hyperv-csi-plugin
-              readOnly: false
+              readOnly: true
 {{- end }}
         - name: csi-provisioner
           image: registry.k8s.io/sig-storage/csi-provisioner:{{ .Values.csiVersions.provisioner }}
@@ -110,6 +118,12 @@ spec:
             - "--default-fstype=ext4"
             - "--v=5"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -121,6 +135,12 @@ spec:
             - "--reconcile-sync=30m"
             - "--timeout=2m"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -131,6 +151,12 @@ spec:
             - "--csi-address={{ $sock }}"
             - "--v=5"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -141,6 +167,12 @@ spec:
             - "--csi-address={{ $sock }}"
             - "--http-endpoint=:{{ .Values.controller.livenessPort }}"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -152,6 +184,12 @@ spec:
             - "--v=5"
             - "--handle-volume-inuse-error=false"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}

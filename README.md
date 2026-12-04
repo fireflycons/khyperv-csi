@@ -96,5 +96,8 @@ See also [full command line documentation](./docs/khypervprovider.exe/).
     | `.controller.caCert`     | Conditional | Path to CA cert in PEM format. Required if self-signed cert was created by service installer or the server certificate was issued by a CA not known to the worker nodes.      |
     | `.image.repository`      | No          | Default `fireflycons/hyperv-csi-plugin`                            |
     | `.image.tag`             | No          | Default `.Chart.appVersion`                                        |
+    | `.controller.resources`, `.node.resources`, `.sidecars.resources` | No | Requests and memory limits for the plugin and sidecar containers. No CPU limits are set |
+
+The controller pod runs as an unprivileged user (65534) with a read-only root filesystem, and all its containers drop every capability. The node plugin container is privileged, as CSI node plugins must be: it formats block devices under `/dev` and mounts them into pod volumes on the host. The node-driver-registrar runs as root without capabilities, because it creates its socket in the kubelet's root-owned plugin registry.
 
 See also [full command line documentation](./docs/hyperv-csi-plugin/).

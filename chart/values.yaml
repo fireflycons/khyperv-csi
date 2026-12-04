@@ -13,14 +13,15 @@ image:
 
 # Settings for the CSI controller
 controller:
-  executable: hyperv-csi-plugin
   # Directory to store gRPC unix socket
   endpointDirectory: /var/lib/csi/sockets/pluginproxy
   # Address of the khyperv-provider Windows service
   serviceUrl: ""
   # API key to access Windows Service
   apiKey: ""
-  # Self-signed CA certificate in PEM format. Pass with --set-file
+  # Self-signed CA certificate in PEM format. Pass with --set-file.
+  # It is mounted from a secret and added to the plugin's trusted roots
+  # through SSL_CERT_DIR, alongside the image's CA bundle.
   caCert: ""
   logLevel: 4 # info
   # Port of the plugin's HTTP server. Its /health checks the khypervprovider service
@@ -30,6 +31,13 @@ controller:
   livenessPort: 9808
   # TODO - remove when support is added
   supportsSnapshot: false
+  # Resources for the controller's plugin container. No CPU limit, so it isn't throttled.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 40Mi
+    limits:
+      memory: 256Mi
 
 # Settings for the CSI node plugin
 node:
@@ -38,6 +46,24 @@ node:
   volumeLimit: 0
   # Check that the disk's device is in the running state before staging it.
   validateAttachment: false
+  # Resources for the node's plugin container. No CPU limit, so it isn't throttled.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 40Mi
+    limits:
+      memory: 256Mi
+
+# Settings for the CSI sidecar containers (provisioner, attacher, resizer,
+# snapshotter, livenessprobe and node-driver-registrar)
+sidecars:
+  # Resources for each sidecar container. No CPU limit, so they aren't throttled.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 40Mi
+    limits:
+      memory: 256Mi
 
 # This sets the versions of the CSI co-located containers on registry.k8s.io/sig-storage
 csiVersions:
