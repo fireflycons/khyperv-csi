@@ -2,6 +2,8 @@
 
 A CSI driver that provides Kubernetes persistent volumes as Hyper-V VHDX disks, for clusters whose Linux VMs run on a single Hyper-V server. It is a dev/test tool, not production-ready.
 
+**Work in progress:** branch `fix/review-findings` is finished in code and waiting for live tests on the Hyper-V host, then a PR. Read [docs/dev/live-testing.md](docs/dev/live-testing.md) first: it gives the branch status, how the user likes to work, and how to build, install and test on real Hyper-V. Remove this paragraph when the branch is merged.
+
 ## Architecture
 
 There are two binaries from one Go module (`github.com/fireflycons/hypervcsi`), separated by build tags:
