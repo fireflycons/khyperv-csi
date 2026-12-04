@@ -49,6 +49,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
     * Rebuild the cluster completely on compatible VMs.
     * Deploy new nodes that do support the KVP service, migrate your workloads there and delete the old nodes.
     * See if it is possible to install the missing services for your kernel version and distro. Your favourite AI LLM can probably help with this.
+* For XFS volumes, the node kernel must be 5.15 or later. The driver formats XFS with the xfsprogs `lts_5.15` profile, so newer kernels can mount the volumes too.
 
 ## Installation
 

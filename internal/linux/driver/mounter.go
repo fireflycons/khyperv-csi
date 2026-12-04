@@ -48,6 +48,14 @@ const (
 	fstypeXfs  = "xfs"
 )
 
+// xfsMkfsConfig fixes the XFS on-disk format to what the cluster nodes' kernels
+// can mount. The filesystem is made by xfsprogs in this image, but mounted by
+// the node's kernel, and each xfsprogs release turns on newer incompatible
+// features by default (6.14 sets nrext64, which needs kernel 5.19; 7.3 adds
+// metadir, exchange and parent). The config file ships with xfsprogs.
+// Raise it only when every supported node kernel is at least that version.
+const xfsMkfsConfig = "/usr/share/xfsprogs/mkfs/lts_5.15.conf"
+
 type prodAttachmentValidator struct{}
 
 func (*prodAttachmentValidator) readFile(name string) ([]byte, error) {
@@ -151,19 +159,9 @@ func (m *mounter) Format(source, fsType string) error {
 		return err
 	}
 
-	mkfsArgs := []string{}
-
-	if fsType == "" {
-		return errors.New("fs type is not specified for formatting the volume")
-	}
-
-	if source == "" {
-		return errors.New("source is not specified for formatting the volume")
-	}
-
-	mkfsArgs = append(mkfsArgs, source)
-	if fsType == fstypeExt4 || fsType == fstypeExt3 {
-		mkfsArgs = []string{"-F", source}
+	mkfsArgs, err := formatArgs(source, fsType)
+	if err != nil {
+		return err
 	}
 
 	m.log.WithFields(logrus.Fields{
@@ -178,6 +176,26 @@ func (m *mounter) Format(source, fsType string) error {
 	}
 
 	return nil
+}
+
+// formatArgs returns the arguments for mkfs.<fsType> to format source.
+func formatArgs(source, fsType string) ([]string, error) {
+	if fsType == "" {
+		return nil, errors.New("fs type is not specified for formatting the volume")
+	}
+
+	if source == "" {
+		return nil, errors.New("source is not specified for formatting the volume")
+	}
+
+	switch fsType {
+	case fstypeExt4, fstypeExt3:
+		return []string{"-F", source}, nil
+	case fstypeXfs:
+		return []string{"-c", "options=" + xfsMkfsConfig, source}, nil
+	default:
+		return []string{source}, nil
+	}
 }
 
 func (m *mounter) Mount(source, target, fsType string, opts ...string) error {

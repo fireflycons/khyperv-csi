@@ -144,3 +144,35 @@ func (s *driverTestSuite) Test_mounter_IsAttached() {
 		})
 	}
 }
+
+func (s *driverTestSuite) Test_formatArgs() {
+	tests := []struct {
+		name     string
+		source   string
+		fsType   string
+		want     []string
+		errorMsg string
+	}{
+		{name: "ext4 forces", source: "/dev/sdb", fsType: "ext4", want: []string{"-F", "/dev/sdb"}},
+		{name: "ext3 forces", source: "/dev/sdb", fsType: "ext3", want: []string{"-F", "/dev/sdb"}},
+		{name: "xfs pins format to node kernel", source: "/dev/sdb", fsType: "xfs", want: []string{"-c", "options=/usr/share/xfsprogs/mkfs/lts_5.15.conf", "/dev/sdb"}},
+		{name: "other fs takes source only", source: "/dev/sdb", fsType: "btrfs", want: []string{"/dev/sdb"}},
+		{name: "no fs type", source: "/dev/sdb", errorMsg: "fs type is not specified for formatting the volume"},
+		{name: "no source", fsType: "xfs", errorMsg: "source is not specified for formatting the volume"},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			got, err := formatArgs(tt.source, tt.fsType)
+			if tt.errorMsg != "" {
+				s.Require().EqualError(err, tt.errorMsg)
+				s.Nil(got)
+
+				return
+			}
+
+			s.Require().NoError(err)
+			s.Equal(tt.want, got)
+		})
+	}
+}
