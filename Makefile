@@ -41,6 +41,9 @@ else
 endif
 COMMIT_HASH = $(shell git rev-parse --short HEAD)
 GOVULNCHECK_VERSION = v1.10.0
+ACTIONLINT_VERSION = v1.7.12
+# ZIZMOR_VERSION is also set in .github/workflows/push.yml (zizmor-action).
+ZIZMOR_VERSION = 1.33.1
 
 .PHONY: help
 
@@ -215,3 +218,18 @@ fmt: ## Format Go source (gofmt, goimports) and tidy go.mod
 .PHONY: vulncheck
 vulncheck: ## (Linux) Check the Linux and Windows builds for known vulnerabilities (govulncheck)
 	@zbuild/workflow/vulncheck.sh
+
+.PHONY: lint-workflows
+lint-workflows: actionlint zizmor ## (Linux) Lint the GitHub Actions workflows
+
+.PHONY: actionlint
+actionlint: temp/actionlint-$(ACTIONLINT_VERSION)/actionlint ## (Linux) actionlint, with shellcheck on run: scripts when installed
+	@PATH="$(CURDIR)/bin:$$PATH" temp/actionlint-$(ACTIONLINT_VERSION)/actionlint
+
+temp/actionlint-$(ACTIONLINT_VERSION)/actionlint:
+	GOBIN="$(CURDIR)/temp/actionlint-$(ACTIONLINT_VERSION)" go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+
+.PHONY: zizmor
+zizmor: ## (Linux) zizmor security audit of the workflows (needs zizmor $(ZIZMOR_VERSION) in bin/ or on PATH)
+	@PATH="$(CURDIR)/bin:$$PATH"; command -v zizmor >/dev/null || { echo "zizmor not found: install $(ZIZMOR_VERSION) into bin/ (https://github.com/zizmorcore/zizmor/releases)"; exit 1; }
+	@PATH="$(CURDIR)/bin:$$PATH" zizmor --offline --no-progress .github/workflows/

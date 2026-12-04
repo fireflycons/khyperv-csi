@@ -1,0 +1,7 @@
+# zizmor configuration (https://docs.zizmor.sh/configuration/).
+rules:
+  cache-poisoning:
+    ignore:
+      # push.yml only lints and tests; it publishes nothing, so a poisoned Go
+      # cache could not reach a release. release.yml sets cache: false instead.
+      - push.yml
