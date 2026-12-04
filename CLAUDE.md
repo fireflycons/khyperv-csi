@@ -30,7 +30,11 @@ There are two binaries from one Go module (`github.com/fireflycons/hypervcsi`), 
 Keep all five places consistent when adding error cases.
 
 ### Server/client contract
-The REST response types are defined separately on each side: server handlers return `internal/models` or `rest` types, and the client decodes `rest` types. Client tests mock HTTP using the client's own types, so a contract mismatch can't be caught there. Check JSON field names on both sides when changing a response.
+The REST response types are defined separately on each side: server handlers return `internal/models` or `rest` types, and the client decodes `rest` types. Most client tests mock HTTP using the client's own types, so they can't catch a contract mismatch. The contract tests can: `internal/models/rest/contract` holds one example request per endpoint and the response body the service sends (`testdata/*.json`).
+- The Windows controller test (`contract_test.go`) sends each request to the routes from `controller.RegisterRoutes`, which the service uses too, and checks that the response matches the fixture.
+- The client test (`internal/hyperv/contract_test.go`) serves the fixtures only to the exact request, and checks that the real client decodes every field.
+
+When you change a route or a response, update the fixtures and both tests. When you add an endpoint, add a case.
 
 ## Commands
 

@@ -19,20 +19,14 @@ import (
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 )
 
-// newRouteTestRouter registers the handlers on the same routes as the service.
-// The mock shell has no Execute expectations, so a request that reaches
+// newRouteTestRouter registers the handlers on the service's routes. Unless a
+// test sets Execute expectations on the mock shell, a request that reaches
 // PowerShell fails the test.
 func (s *ControllerTestSuite) newRouteTestRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 
 	router := gin.New()
-	router.GET("/volume/:name", s.server.HandleGetVolume)
-	router.POST("/volume/:name/size/:size", s.server.HandleCreateVolume)
-	router.DELETE("/volume/:id", s.server.HandleDeleteVolume)
-	router.PUT("/volume/:id/size/:size", s.server.HandleExpandVolume)
-	router.PUT("/attachment/:nodeid/volume/:volid", s.server.HandlePublishVolume)
-	router.DELETE("/attachment/:nodeid/volume/:volid", s.server.HandleUnpublishVolume)
-	router.GET("/vm", s.server.HandleGetVM)
+	RegisterRoutes(router, s.server)
 
 	return router
 }

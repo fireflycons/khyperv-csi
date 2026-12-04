@@ -175,17 +175,7 @@ func (s *hyperVService) runServer(changes chan<- svc.Status, cancel context.Canc
 	swaggerui.SwaggerInfo.BasePath = "/"
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
-	router.GET("/volume/:name", s.controller.HandleGetVolume)
-	router.POST("/volume/:name/size/:size", s.controller.HandleCreateVolume)
-	router.DELETE("/volume/:id", s.controller.HandleDeleteVolume)
-	router.PUT("/volume/:id/size/:size", s.controller.HandleExpandVolume)
-	router.GET("/volumes", s.controller.HandleListVolumes)
-	router.GET("/capacity", s.controller.HandleGetCapacity)
-	router.PUT("/attachment/:nodeid/volume/:volid", s.controller.HandlePublishVolume)
-	router.DELETE("/attachment/:nodeid/volume/:volid", s.controller.HandleUnpublishVolume)
-	router.GET("/healthz", s.controller.HandleHealthCheck)
-	router.GET("/vms", s.controller.HandleListVMs)
-	router.GET("/vm", s.controller.HandleGetVM)
+	controller.RegisterRoutes(router, s.controller)
 	router.GET("/", func(ctx *gin.Context) {
 		ctx.Redirect(http.StatusFound, "/swagger/index.html")
 	})

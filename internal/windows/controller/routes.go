@@ -17,6 +17,22 @@ import (
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 )
 
+// RegisterRoutes registers the API's handlers on router. The service and the
+// contract tests both use it, so the tests check the routes the service serves.
+func RegisterRoutes(router gin.IRoutes, s ControllerServer) {
+	router.GET("/volume/:name", s.HandleGetVolume)
+	router.POST("/volume/:name/size/:size", s.HandleCreateVolume)
+	router.DELETE("/volume/:id", s.HandleDeleteVolume)
+	router.PUT("/volume/:id/size/:size", s.HandleExpandVolume)
+	router.GET("/volumes", s.HandleListVolumes)
+	router.GET("/capacity", s.HandleGetCapacity)
+	router.PUT("/attachment/:nodeid/volume/:volid", s.HandlePublishVolume)
+	router.DELETE("/attachment/:nodeid/volume/:volid", s.HandleUnpublishVolume)
+	router.GET("/healthz", s.HandleHealthCheck)
+	router.GET("/vms", s.HandleListVMs)
+	router.GET("/vm", s.HandleGetVM)
+}
+
 // @BasePath		/
 // @Summary		Create a new VHD
 // @Param			X-Api-Key	header	string	true	"API Key"
