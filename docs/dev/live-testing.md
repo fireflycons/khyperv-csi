@@ -44,7 +44,7 @@ make executable  # packs the PowerShell module (.nupkg, embedded) and builds khy
 
 The cluster needs an image of the branch's `hyperv-csi-plugin`, and none has been built yet. The Makefile builds images only on Linux (`make image`). Ask the user which way to go, because pushing can overwrite a published tag:
 
-- **On Linux:** build it with `make image`, which tags `fireflycons/hyperv-csi-plugin:$(VERSION)` (0.1.0 from `VERSION.txt`), then retag it for testing, e.g. `:0.1.0-dev`, before pushing. Don't push over a released tag.
+- **On Linux:** build it with `make image`, which tags `fireflycons/hyperv-csi-plugin:$(VERSION)` (0.2.0 from `VERSION.txt`), then retag it for testing, e.g. `:0.2.0-dev`, before pushing. Don't push over a released tag.
 - **On Windows with Docker:** cross-compile with `$env:GOOS='linux'; $env:CGO_ENABLED='0'; go build -o hyperv-csi-plugin ./cmd/csi`, then `docker build -t <repo>:<dev-tag> --build-arg EXECUTABLE=hyperv-csi-plugin -f docker/Dockerfile .` and push it to a registry the nodes can pull from.
 
 Whatever you choose, set `image.tag` (and `image.repository` if needed) when installing the chart. The chart's own default tag, `appVersion` in `chart/Chart.yaml`, is correct only in release builds, which stamp it.
