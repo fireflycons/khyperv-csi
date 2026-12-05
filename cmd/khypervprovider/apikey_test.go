@@ -59,6 +59,12 @@ func TestLoadApiKey(t *testing.T) {
 
 func TestWriteApiKeyFile(t *testing.T) {
 
+	// The key directory grants access only to SYSTEM and Administrators, so
+	// writing the file inside it needs an elevated token, as install has.
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("needs an elevated process: the key directory admits only SYSTEM and Administrators")
+	}
+
 	path := filepath.Join(t.TempDir(), "khypervprovider", "apikey")
 
 	require.NoError(t, writeApiKeyFile(path, testKey))
