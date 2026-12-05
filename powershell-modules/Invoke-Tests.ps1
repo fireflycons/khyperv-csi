@@ -26,11 +26,18 @@ param (
     [switch]$InstallDependencies,
     [switch]$SkipAnalyzer,
     [switch]$CodeCoverage,
-    [string]$OutputPath = (Join-Path $PSScriptRoot 'TestResults')
+    [string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+
+# Set here, not as the parameter default: Windows PowerShell 5.1 leaves
+# $PSScriptRoot empty in an advanced script's param block under -File, which
+# is how make runs this script.
+if (-not $OutputPath) {
+    $OutputPath = Join-Path $PSScriptRoot 'TestResults'
+}
 
 $moduleDirectory = Join-Path $PSScriptRoot 'khyperv-csi'
 $testsDirectory = Join-Path $PSScriptRoot 'tests'
