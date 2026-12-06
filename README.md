@@ -69,7 +69,7 @@ Installation artifacts are as follows
         1. Execute `.\kypervprovider install`, optionally providing a port number if you don't want the default. API will be served over unsecured HTTP.
     1. Self signed certificates
         1. Execute `.\kypervprovider install --ssl`, optionally providing a port number if you don't want the default.
-        1. Enter certificate information when prompted. Generated CA and server cert and key files will be output to the current directory.
+        1. The installer generates a CA and a server certificate, with names you can set with `--ca-name` and `--cert-name`. It writes them and their keys to the directory containing `khypervprovider.exe`, which the service reads them from, so keep the files there. The keys are readable only by SYSTEM and Administrators. The cluster needs `ca.crt`.
     1. Provided certificate
         1. Execute `.\kypervprovider install --cert <path> --key <path>`, specifying the paths to the server cert and key files and optionally providing a port number if you don't want the default.
 
