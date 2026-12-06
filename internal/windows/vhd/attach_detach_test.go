@@ -5,10 +5,11 @@ package vhd
 import (
 	"strings"
 
-	"github.com/fireflycons/hypervcsi/internal/models"
-	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models"
+	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 )
 
 func (s *VHDTestSuite) TestAttachDetach() {
@@ -38,8 +39,8 @@ func (s *VHDTestSuite) TestAttachDetach() {
 			),
 		)
 
-		s.Assert().NoError(err2)
-		s.Assert().NotEmpty(disks2.VHDs)
+		s.Require().NoError(err2)
+		s.NotEmpty(disks2.VHDs)
 
 		disks, err := List(s.runner, s.pvStore, 0, "")
 		s.Require().NoError(err)
@@ -83,27 +84,21 @@ func (s *VHDTestSuite) TestAttachFailsIfVMNotFound() {
 	s.Require().Equal(codes.NotFound, runnerErr.Code)
 }
 
-func (s *VHDTestSuite) TestDetachFailsIfDiskNotFound() {
+func (s *VHDTestSuite) TestDetachSucceedsIfDiskNotFound() {
 
 	err := Detach(s.runner, s.pvStore, uuid.NewString(), s.vm.ID)
-	s.Require().Error(err)
-	runnerErr := &powershell.RunnerError{}
-	s.Require().ErrorAs(err, &runnerErr)
-	s.Require().Equal(codes.NotFound, runnerErr.Code)
+	s.Require().NoError(err)
 }
 
-func (s *VHDTestSuite) TestDetachFailsIfVMNotFound() {
+func (s *VHDTestSuite) TestDetachSucceedsIfVMNotFound() {
 
 	disk, err := GetByName(s.runner, s.pvStore, "pv01")
 
 	s.Require().NoError(err)
 	s.Require().NotNil(disk)
 
-	_, err = Attach(s.runner, s.pvStore, disk.DiskIdentifier, uuid.NewString())
-	s.Require().Error(err)
-	runnerErr := &powershell.RunnerError{}
-	s.Require().ErrorAs(err, &runnerErr)
-	s.Require().Equal(codes.NotFound, runnerErr.Code)
+	err = Detach(s.runner, s.pvStore, disk.DiskIdentifier, uuid.NewString())
+	s.Require().NoError(err)
 }
 
 func diskAttached(disks *models.ListVHDResponse, vmid, path string) bool {

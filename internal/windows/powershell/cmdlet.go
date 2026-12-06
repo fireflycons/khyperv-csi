@@ -143,16 +143,29 @@ func formatValue(value any) (string, error) { //nolint:gocyclo // needs a large 
 	}
 }
 
-func formatString(s string) string {
+// singleQuoteChars are the characters that open or close a single-quoted
+// PowerShell string: the ASCII apostrophe and the Unicode quotes PowerShell
+// treats the same way (U+2018, U+2019, U+201A, U+201B).
+const singleQuoteChars = "'\u2018\u2019\u201A\u201B"
 
-	dQuote := strings.Contains(s, "\"")
-	ws := strings.Contains(s, " ")
-	switch {
-	case ws || dQuote:
-		return "'" + s + "'"
-	default:
-		return "\"" + s + "\""
+// formatString returns s as a single-quoted PowerShell string literal.
+// PowerShell expands nothing inside single quotes ($, `, " and $(...) are
+// literal), and a quote character is escaped by doubling it. Line breaks need
+// no handling here, because the shell refuses any command that contains one.
+func formatString(s string) string {
+	sb := strings.Builder{}
+	sb.Grow(len(s) + 2) // the two enclosing quotes
+
+	sb.WriteRune('\'')
+	for _, r := range s {
+		if strings.ContainsRune(singleQuoteChars, r) {
+			sb.WriteRune(r)
+		}
+		sb.WriteRune(r)
 	}
+	sb.WriteRune('\'')
+
+	return sb.String()
 }
 
 func formatList[T any](values []T) string {

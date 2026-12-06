@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,24 +13,27 @@ import (
 
 func TestGenerateCertificates(t *testing.T) {
 
-	// Clean up generated files after test
-	defer func() {
-		_ = os.Remove("ca.crt")
-		_ = os.Remove("ca.key")
-		_ = os.Remove("server.crt")
-		_ = os.Remove("server.key")
-	}()
+	// A temporary directory, not the source tree: once the key files are
+	// locked down, an unelevated process may delete them only if it can delete
+	// children of their directory, which some folders (e.g. OneDrive) deny.
+	dir := t.TempDir()
 
-	if err := generateCertificates("."); err != nil {
+	if err := generateCertificates(dir); err != nil {
 		require.NoError(t, err, "generateCertificates failed")
 	}
 
 	// Validate that files exist
 	files := []string{"ca.crt", "ca.key", "server.crt", "server.key"}
 	for _, f := range files {
-		if _, err := os.Stat(f); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			require.NoError(t, err, "expected %s to exist", f)
 		}
+	}
+
+	for _, f := range []string{"ca.key", "server.key"} {
+		t.Run("only SYSTEM and Administrators can access "+f, func(t *testing.T) {
+			assertProtectedDACL(t, filepath.Join(dir, f))
+		})
 	}
 }
 

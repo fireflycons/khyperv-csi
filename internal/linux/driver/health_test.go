@@ -7,9 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/hyperv"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *driverTestSuite) TestHVHealthChecker_Name() {
@@ -26,7 +27,7 @@ func (s *driverTestSuite) TestHVHealthCheker_Check() {
 			_, err := w.Write(s.MustMarshalJSON(rest.HealthyResponse{
 				Status: "ok",
 			}))
-			s.Require().NoError(err)
+			s.NoError(err)
 		}))
 		defer ts.Close()
 
@@ -44,7 +45,7 @@ func (s *driverTestSuite) TestHVHealthCheker_Check() {
 				Code:    codes.Internal,
 				Message: "unhealthy",
 			}))
-			s.Require().NoError(err)
+			s.NoError(err)
 		}))
 		defer ts.Close()
 

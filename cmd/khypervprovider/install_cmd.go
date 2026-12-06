@@ -12,14 +12,15 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
-	"github.com/fireflycons/hypervcsi/internal/constants"
-	"github.com/fireflycons/hypervcsi/internal/logging/wineventlog"
-	"github.com/fireflycons/hypervcsi/internal/windows/win32"
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
+	"github.com/fireflycons/hypervcsi/internal/constants"
+	"github.com/fireflycons/hypervcsi/internal/logging/wineventlog"
+	"github.com/fireflycons/hypervcsi/internal/windows/win32"
 )
 
 var (
@@ -89,17 +90,15 @@ func doInstall() error { //nolint:gocyclo // not worth splitting up
 	}
 
 	if pvDirectoryFlag != "" {
-		//nolint:govet // intentional redeclaration of err
-		if err := os.MkdirAll(pvDirectoryFlag, 0755); err != nil {
-			if !errors.Is(err, os.ErrExist) {
-				return fmt.Errorf("cannot create directory %s: %w", pvDirectoryFlag, err)
-			}
+		var pvDirectory string
+		if pvDirectory, err = preparePVDirectory(pvDirectoryFlag); err != nil {
+			return err
 		}
 
 		serviceArgs = append(
 			serviceArgs, []string{
 				"--directory",
-				pvDirectoryFlag,
+				pvDirectory,
 			}...)
 	}
 
@@ -146,14 +145,22 @@ func doInstall() error { //nolint:gocyclo // not worth splitting up
 		return fmt.Errorf("service %s already exists", constants.ServiceName)
 	}
 
-	// Generate a random API key
+	// Generate a random API key. It goes in a file only SYSTEM and
+	// Administrators can read, not on the service command line, which any
+	// local user can see.
 	apiKey := uuid.NewString()
 
-	serviceArgs = append(
-		serviceArgs, []string{
-			"--api-key",
-			apiKey,
-		}...)
+	keyFile, err := apiKeyFilePath()
+	if err != nil {
+		return err
+	}
+
+	//nolint:govet // intentional redeclaration of err
+	if err := writeApiKeyFile(keyFile, apiKey); err != nil {
+		return err
+	}
+
+	psmodule.InstallLog.Printf("API key written to %s", keyFile)
 
 	if portFlag != constants.DefaultServicePort {
 		serviceArgs = append(
@@ -224,6 +231,23 @@ Service Endpoint: %s
 	)
 
 	return nil
+}
+
+// preparePVDirectory resolves the PV directory to an absolute path and creates it.
+// The service runs with a different working directory (System32), so a relative
+// path given at install time must be fixed before it goes into the service arguments.
+func preparePVDirectory(dir string) (string, error) {
+
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("cannot resolve directory %s: %w", dir, err)
+	}
+
+	if err := os.MkdirAll(absDir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
+		return "", fmt.Errorf("cannot create directory %s: %w", absDir, err)
+	}
+
+	return absDir, nil
 }
 
 func startService(s *mgr.Service) error {

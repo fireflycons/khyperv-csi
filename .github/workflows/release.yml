@@ -6,23 +6,79 @@ on:
     # run only against tags
     tags:
       - "v*.*.*"
+  # Called by merge-release.yml after it tags a merged pull request. A tag
+  # created with GITHUB_TOKEN does not trigger the push event above.
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, already created, e.g. v1.2.0
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_PAT:
+        required: true
 
+# The tag being released, from either trigger. Every job checks it out.
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+# Read-only by default; only the publish job writes (it creates the release).
 permissions:
-  contents: write
-  actions: read
+  contents: read  # checkout
 
 jobs:
+  # Gate the release on the PowerShell module tests, under Windows PowerShell 5.1
+  # (the oldest PowerShell the service may run with).
+  powershell-module:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Lint and test
+        shell: powershell
+        run: ./powershell-modules/Invoke-Tests.ps1 -InstallDependencies
+
+  # Known vulnerabilities reachable from the code, in dependencies and the Go
+  # standard library, for both the Linux and Windows builds.
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false  # release binaries are built without restoring shared caches
+
+      - name: govulncheck
+        run: make vulncheck
+
   windows-service:
+    needs: powershell-module
     runs-on: windows-2022
     env:
       GO111MODULE: "on"
     steps:
-      - name: Install Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.25.1'
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false  # release binaries are built without restoring shared caches
 
       - name: Download Go modules
         run: go mod download
@@ -32,7 +88,7 @@ jobs:
         shell: powershell
 
       - name: 'Upload Artifact'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-service
           path: ${{ env.ARTIFACT }}
@@ -43,23 +99,28 @@ jobs:
     env:
       GO111MODULE: "on"
     steps:
-      - name: Install Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.25.1'
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false  # release binaries are built without restoring shared caches
 
       - name: Download Go modules
         run: go mod download
 
       - name: Build
         run: |
-          export VERSION=${GITHUB_REF_NAME##v}
+          export VERSION=${RELEASE_TAG##v}
           make executable
 
       - name: 'Upload Artifact'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-csi-driver
           path: ${{ env.ARTIFACT }}
@@ -69,27 +130,31 @@ jobs:
     needs:
     - windows-service
     - linux-csi-driver
+    - vulncheck
     runs-on: ubuntu-latest
-    env:
-      DOCKER_PAT: ${{ secrets.DOCKERHUB_PAT }}
+    permissions:
+      contents: write  # gh release create
     steps:
       - name: Install Helm
-        uses: azure/setup-helm@v4.3.0
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Docker login
-        run: |
-          docker login -u fireflycons --password-stdin <<< $DOCKER_PAT
+        env:
+          DOCKER_PAT: ${{ secrets.DOCKERHUB_PAT }}
+        run: docker login -u fireflycons --password-stdin <<< "$DOCKER_PAT"
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: 'Download Artifacts'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ./
 
@@ -97,37 +162,22 @@ jobs:
         run: |
           chmod +x ./linux-csi-driver/*
           driver=$(basename "$(find ./linux-csi-driver -type f -name '*')")
-          tag=${GITHUB_REF_NAME##v}
-          cp ./linux-csi-driver/$driver $driver
-          docker build -t fireflycons/hyperv-csi-plugin:$tag --build-arg EXECUTABLE=$driver -f docker/Dockerfile .
+          tag=${RELEASE_TAG##v}
+          cp "./linux-csi-driver/$driver" "$driver"
+          docker build -t "fireflycons/hyperv-csi-plugin:$tag" --build-arg "EXECUTABLE=$driver" -f docker/Dockerfile .
+
+      - name: Scan Docker Image
+        run: make scan-image IMAGE="fireflycons/hyperv-csi-plugin:${RELEASE_TAG##v}"
 
       - name: Push Docker Image
         run: |
-          tag=${GITHUB_REF_NAME##v}
-          docker push fireflycons/hyperv-csi-plugin:$tag
-
-      - name: Get previous tag
-        id: prev_tag
-        run: |
-          if git describe --tags --abbrev=0 --exclude "$(git describe --tags --abbrev=0)" 2>/dev/null; then
-            echo "tag=$(git describe --tags --abbrev=0 --exclude "$(git describe --tags --abbrev=0)")" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=" >> "$GITHUB_OUTPUT"
-          fi
+          tag=${RELEASE_TAG##v}
+          docker push "fireflycons/hyperv-csi-plugin:$tag"
 
       - name: Generate release notes
-        id: notes
-        run: |
-          if [ -n "${{ steps.prev_tag.outputs.tag }}" ]; then
-            echo "## Changes since ${{ steps.prev_tag.outputs.tag }}" > notes.md
-            git log ${{ steps.prev_tag.outputs.tag }}..HEAD --pretty=format:"- %h %s" >> notes.md
-          else
-            echo "## All commits to date" > notes.md
-            git log --pretty=format:"- %h %s" >> notes.md
-          fi
-          echo "notes<<EOF" >> "$GITHUB_OUTPUT"
-          cat notes.md >> "$GITHUB_OUTPUT"
-          echo -e "\nEOF" >> "$GITHUB_OUTPUT"
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: zbuild/workflow/release-notes.sh "$RELEASE_TAG" "$REPO_URL" > notes.md
 
       - name: Prepare Artifacts
         run: |
@@ -135,22 +185,19 @@ jobs:
 
           chmod +x ./linux-csi-driver/*
           driver=$(basename "$(find ./linux-csi-driver -type f -name '*')")
-          tar -czf ./dist/${driver}_linux_amd64.tar.gz -C ./linux-csi-driver $driver
+          tar -czf "./dist/${driver}_linux_amd64.tar.gz" -C ./linux-csi-driver "$driver"
 
           service=$(basename "$(find ./windows-service -type f -name '*.exe')")
           zip -j "./dist/${service%.exe}_windows_amd64.zip" "./windows-service/${service}"
 
-          rm -f *.tgz
-          helm package --app-version ${GITHUB_REF_NAME##v} chart
-          mv *.tgz ./dist/
+          rm -f ./*.tgz
+          helm package --version "${RELEASE_TAG##v}" --app-version "${RELEASE_TAG##v}" chart
+          mv ./*.tgz ./dist/
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: Release ${{ github.ref_name }}
-          body: ${{ steps.notes.outputs.notes }}
-          files: |
-            dist/*
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag \
+            --title "Release $RELEASE_TAG" --notes-file notes.md ./dist/*

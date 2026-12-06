@@ -1,0 +1,46 @@
+# Weekly dependency updates, one grouped pull request per ecosystem.
+# Each update waits 7 days after its release (cooldown), so a compromised
+# release is likely to be found and pulled before it is proposed here.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      go:
+        patterns: ["*"]
+    commit-message:
+      prefix: "(chore)"
+
+  # Actions are pinned to a commit SHA with the version as a comment;
+  # Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "(chore)"
+
+  # The base image is tagged by minor version (alpine:3.25), so this proposes
+  # the next Alpine minor release. Before merging, check that its xfsprogs
+  # still ships the mkfs profile the driver uses (xfsMkfsConfig in
+  # internal/linux/driver/mounter.go).
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        patterns: ["*"]
+    commit-message:
+      prefix: "(chore)"

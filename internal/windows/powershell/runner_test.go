@@ -22,5 +22,5 @@ func (s *PowershellTestSuite) TestConcreteRunner() {
 		fmt.Println(err.(*RunnerError).Stderr)
 	}
 	s.Require().NoError(err)
-	s.Require().Equal(`{"foo": "bar"}`, outStr)
+	s.Require().JSONEq(`{"foo": "bar"}`, outStr)
 }

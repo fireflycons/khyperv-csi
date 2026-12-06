@@ -11,12 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/host"
 	"github.com/shirou/gopsutil/v3/mem"
 	"golang.org/x/mod/semver"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 // LatestRelease holds minimal release info from GitHub API.
@@ -299,51 +300,51 @@ func (r SystemReport) String() string {
 	}()
 
 	sb.WriteString("\n--- Application Info ---\n")
-	sb.WriteString(fmt.Sprintf("Application:    %s\n", r.Application.Name))
-	sb.WriteString(fmt.Sprintf("Version:        %s%s\n", r.Application.Version, outdated))
-	sb.WriteString(fmt.Sprintf("Commit Hash:    %s\n", r.Application.CommitHash))
-	sb.WriteString(fmt.Sprintf("Build Date:     %s\n", r.Application.BuildDate))
+	fmt.Fprintf(&sb, "Application:    %s\n", r.Application.Name)
+	fmt.Fprintf(&sb, "Version:        %s%s\n", r.Application.Version, outdated)
+	fmt.Fprintf(&sb, "Commit Hash:    %s\n", r.Application.CommitHash)
+	fmt.Fprintf(&sb, "Build Date:     %s\n", r.Application.BuildDate)
 	if r.Application.LatestRelease != nil {
 		sb.WriteString("Latest Release:\n")
-		sb.WriteString(fmt.Sprintf("  Version:        %s\n", strings.TrimLeft(r.Application.LatestRelease.Version, "v")))
-		sb.WriteString(fmt.Sprintf("  Publish Date:   %s\n", r.Application.LatestRelease.Published.UTC().Format("Mon Jan 02 15:04:05 MST 2006")))
+		fmt.Fprintf(&sb, "  Version:        %s\n", strings.TrimLeft(r.Application.LatestRelease.Version, "v"))
+		fmt.Fprintf(&sb, "  Publish Date:   %s\n", r.Application.LatestRelease.Published.UTC().Format("Mon Jan 02 15:04:05 MST 2006"))
 	}
 
 	sb.WriteString("\n--- Runtime Info ---\n")
-	sb.WriteString(fmt.Sprintf("Go Version:     %s\n", r.Runtime.GoVersion))
-	sb.WriteString(fmt.Sprintf("GOOS/GOARCH:    %s/%s\n", r.Runtime.GOOS, r.Runtime.GOARCH))
-	sb.WriteString(fmt.Sprintf("NumCPU:         %d\n", r.Runtime.NumCPU))
-	sb.WriteString(fmt.Sprintf("Compiler:       %s\n", r.Runtime.Compiler))
+	fmt.Fprintf(&sb, "Go Version:     %s\n", r.Runtime.GoVersion)
+	fmt.Fprintf(&sb, "GOOS/GOARCH:    %s/%s\n", r.Runtime.GOOS, r.Runtime.GOARCH)
+	fmt.Fprintf(&sb, "NumCPU:         %d\n", r.Runtime.NumCPU)
+	fmt.Fprintf(&sb, "Compiler:       %s\n", r.Runtime.Compiler)
 
 	sb.WriteString("\n--- Operating System ---\n")
-	sb.WriteString(fmt.Sprintf("OS:             %s\n", r.OS.OS))
-	sb.WriteString(fmt.Sprintf("Platform:       %s %s (%s)\n", r.OS.Platform, r.OS.PlatformVersion, r.OS.PlatformFamily))
-	sb.WriteString(fmt.Sprintf("Kernel Version: %s\n", r.OS.KernelVersion))
+	fmt.Fprintf(&sb, "OS:             %s\n", r.OS.OS)
+	fmt.Fprintf(&sb, "Platform:       %s %s (%s)\n", r.OS.Platform, r.OS.PlatformVersion, r.OS.PlatformFamily)
+	fmt.Fprintf(&sb, "Kernel Version: %s\n", r.OS.KernelVersion)
 	if r.OS.Hypervisor != "" {
-		sb.WriteString(fmt.Sprintf("Hypervisor:     %s\n", r.OS.Hypervisor))
+		fmt.Fprintf(&sb, "Hypervisor:     %s\n", r.OS.Hypervisor)
 	}
 
 	sb.WriteString("\n--- CPU Info ---\n")
-	sb.WriteString(fmt.Sprintf("CPU Model:      %s\n", r.CPU.ModelName))
-	sb.WriteString(fmt.Sprintf("Cores:          %d\n", r.CPU.Cores))
-	sb.WriteString(fmt.Sprintf("Sockets:        %d\n", r.CPU.Sockets))
-	sb.WriteString(fmt.Sprintf("Threads:        %d\n", r.CPU.Threads))
-	sb.WriteString(fmt.Sprintf("Mhz per core:   %.2f\n", r.CPU.Mhz))
+	fmt.Fprintf(&sb, "CPU Model:      %s\n", r.CPU.ModelName)
+	fmt.Fprintf(&sb, "Cores:          %d\n", r.CPU.Cores)
+	fmt.Fprintf(&sb, "Sockets:        %d\n", r.CPU.Sockets)
+	fmt.Fprintf(&sb, "Threads:        %d\n", r.CPU.Threads)
+	fmt.Fprintf(&sb, "Mhz per core:   %.2f\n", r.CPU.Mhz)
 
 	sb.WriteString("\n--- Memory Info ---\n")
-	sb.WriteString(fmt.Sprintf("Total:          %.2f GB\n", r.Memory.TotalGB))
-	sb.WriteString(fmt.Sprintf("Available:      %.2f GB\n", r.Memory.AvailableGB))
-	sb.WriteString(fmt.Sprintf("Used:           %.2f GB (%.2f%%)\n",
-		r.Memory.UsedGB, r.Memory.UsedPercent))
+	fmt.Fprintf(&sb, "Total:          %.2f GB\n", r.Memory.TotalGB)
+	fmt.Fprintf(&sb, "Available:      %.2f GB\n", r.Memory.AvailableGB)
+	fmt.Fprintf(&sb, "Used:           %.2f GB (%.2f%%)\n",
+		r.Memory.UsedGB, r.Memory.UsedPercent)
 
 	sb.WriteString("\n--- Disk Info ---\n")
 	for _, d := range r.Disks {
-		sb.WriteString(fmt.Sprintf("Mountpoint:     %s\n", d.Mountpoint))
-		sb.WriteString(fmt.Sprintf("  Filesystem:   %s\n", d.Fstype))
-		sb.WriteString(fmt.Sprintf("  Total:        %.2f GB\n", d.TotalGB))
-		sb.WriteString(fmt.Sprintf("  Free:         %.2f GB\n", d.FreeGB))
-		sb.WriteString(fmt.Sprintf("  Used:         %.2f GB (%.2f%%)\n\n",
-			d.UsedGB, d.UsedPercent))
+		fmt.Fprintf(&sb, "Mountpoint:     %s\n", d.Mountpoint)
+		fmt.Fprintf(&sb, "  Filesystem:   %s\n", d.Fstype)
+		fmt.Fprintf(&sb, "  Total:        %.2f GB\n", d.TotalGB)
+		fmt.Fprintf(&sb, "  Free:         %.2f GB\n", d.FreeGB)
+		fmt.Fprintf(&sb, "  Used:         %.2f GB (%.2f%%)\n\n",
+			d.UsedGB, d.UsedPercent)
 	}
 
 	return sb.String()

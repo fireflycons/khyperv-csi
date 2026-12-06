@@ -5,7 +5,9 @@ function Dismount-Disk {
 
         .DESCRIPTION
             Dismounts the VHD identified by DiskPath from the given Virtual Machine.
-            If the disk doesn't exist, the function is a NOOP.
+            If the VM doesn't exist, or the disk isn't attached to it, the function
+            is a NOOP: CSI requires ControllerUnpublishVolume to succeed when the
+            node or volume is already gone.
 
         .PARAMETER VMName
             Name of a virtual machine
@@ -37,7 +39,8 @@ function Dismount-Disk {
     }
 
     if (-not $vm) {
-        throw "NOT_FOUND : VM does not exist"
+        # A deleted VM has no attachments left to remove.
+        return
     }
 
     $controllers = $vm | Get-VMScsiController
@@ -46,7 +49,9 @@ function Dismount-Disk {
         $drive = $controller.Drives | Where-Object { $_.Path -eq $DiskPath }
 
         if ($drive) {
-            Remove-VMHardDiskDrive -VMName $vm.Name -ControllerType SCSI -ControllerNumber $drive.ControllerNumber -ControllerLocation $drive.ControllerLocation
+            # Remove the drive object itself. Removing by -VMName would act on
+            # every VM with that name, and VM names need not be unique.
+            $drive | Remove-VMHardDiskDrive
             return
         }
     }

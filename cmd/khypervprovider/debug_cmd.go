@@ -24,8 +24,11 @@ THE SOFTWARE.
 package main
 
 import (
-	"github.com/fireflycons/hypervcsi/internal/constants"
+	"log"
+
 	"github.com/spf13/cobra"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -45,5 +48,7 @@ func init() {
 
 func executeDebug(*cobra.Command, []string) {
 
-	runService(constants.ServiceName, true)
+	if err := runService(constants.ServiceName, true); err != nil {
+		log.Fatal(err)
+	}
 }

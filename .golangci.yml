@@ -36,6 +36,12 @@ linters:
     goconst:
       min-len: 2
       min-occurrences: 3
+      # goconst 1.11 (golangci-lint 2.15) also counts map keys. Here those are logrus
+      # field names and PowerShell parameter names, which read better inline.
+      ignore-map-keys: true
+      # Test fixtures repeat values on purpose. This can't be an exclusion rule,
+      # because goconst counts occurrences across the whole package.
+      ignore-tests: true
     gocritic:
       enabled-tags:
         - diagnostic
@@ -116,3 +122,13 @@ linters:
         linters:
           - dupl
           - mnd
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      # Group this module's imports after third-party ones.
+      local-prefixes:
+        - github.com/fireflycons/hypervcsi

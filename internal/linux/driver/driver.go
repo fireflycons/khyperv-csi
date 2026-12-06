@@ -34,20 +34,20 @@ import (
 	"time"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
+	"github.com/sirupsen/logrus"
+	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc"
+
 	"github.com/fireflycons/hypervcsi/internal/common"
 	"github.com/fireflycons/hypervcsi/internal/hyperv"
 	"github.com/fireflycons/hypervcsi/internal/linux/kvp"
 	"github.com/fireflycons/hypervcsi/internal/logging"
-	"github.com/sirupsen/logrus"
-	"golang.org/x/sync/errgroup"
-	"google.golang.org/grpc"
 )
 
 const (
 	// DefaultDriverName defines the name that is used in Kubernetes and the CSI
 	// system for the canonical, official name of this plugin
-	DefaultDriverName    = "hyperv.csi.fireflycons.io"
-	DefaultDriverNameRDN = "io.fireflycons.csi.hyperv"
+	DefaultDriverName = "hyperv.csi.fireflycons.io"
 
 	defaultVolumesPageSize = 50
 )
@@ -143,6 +143,10 @@ func NewDriver(p *NewDriverParams) (*Driver, error) {
 		"url":         p.URL,
 		"api-key":     common.Redact(p.ApiKey),
 		"log-level":   p.LogLevel,
+
+		"default-volumes-page-size": p.DefaultVolumesPageSize,
+		"validate-attachment":       p.ValidateAttachment,
+		"volume-limit":              p.VolumeLimit,
 	}).Info("Startup arguments")
 
 	md := p.Metadata
@@ -185,7 +189,9 @@ func NewDriver(p *NewDriverParams) (*Driver, error) {
 		publishInfoVolumeName:  driverName + "/volume-name",
 		endpoint:               p.Endpoint,
 		debugAddr:              p.DebugAddr,
-		defaultVolumesPageSize: defaultVolumesPageSize,
+		defaultVolumesPageSize: p.DefaultVolumesPageSize,
+		validateAttachment:     p.ValidateAttachment,
+		volumeLimit:            p.VolumeLimit,
 		hypervClient:           hyperVClient,
 		log:                    logEntry,
 		mounter:                newMounter(logEntry),
@@ -244,7 +250,7 @@ func (d *Driver) Run(ctx context.Context) error {
 	}
 
 	// log response errors for better observability
-	errHandler := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	errHandler := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		//nolint:govet // intentional redeclaration of err
 		resp, err := handler(ctx, req)
 		if err != nil {
@@ -284,7 +290,9 @@ func (d *Driver) Run(ctx context.Context) error {
 	csi.RegisterControllerServer(d.srv, d)
 	csi.RegisterNodeServer(d.srv, d)
 
+	d.readyMu.Lock()
 	d.ready = true // we're now ready to go!
+	d.readyMu.Unlock()
 	d.log.WithFields(logrus.Fields{
 		"grpc_addr": grpcAddr,
 		"http_addr": d.debugAddr,

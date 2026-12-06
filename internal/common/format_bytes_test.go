@@ -3,8 +3,9 @@ package common_test
 import (
 	"testing"
 
-	"github.com/fireflycons/hypervcsi/internal/common"
 	"github.com/stretchr/testify/require"
+
+	"github.com/fireflycons/hypervcsi/internal/common"
 )
 
 func TestFormatBytes(t *testing.T) {

@@ -35,10 +35,16 @@ function Resize-Disk {
         return
     }
 
-    # Initial capacity check
-    $free = Get-CapacityImpl -PVStore $PVStore
+    # Initial capacity check. When the disk is given by path, its directory is the store.
+    $store = $PVStore
+    if (-not $store) {
+        $store = Split-Path -Path $vhd.Path -Parent
+    }
 
-    if ($Size - $vhd.Size -gt $free - $script:MinFreeSpace) {
+    $free = Get-CapacityImpl -PVStore $store
+    $required = ($Size - $vhd.Size) + (Get-RequiredHeadroom -PVStore $store)
+
+    if ($free -lt $required) {
         throw "OUT_OF_RANGE : New size exceeds minimum free space limit in volume store"
     }
 

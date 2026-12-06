@@ -5,10 +5,11 @@ package controller
 import (
 	"os"
 
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
-	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 )
 
 func (s *ControllerTestSuite) TestDelete() {
@@ -29,7 +30,7 @@ func (s *ControllerTestSuite) TestDeleteDuplicateVolume() {
 	targetError := &rest.Error{}
 	s.Require().Error(err)
 	s.Require().ErrorAs(err, &targetError)
-	s.Require().Equal(targetError.Code, codes.Internal)
+	s.Require().Equal(codes.Internal, targetError.Code)
 	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_VOLUME_DELETE_FAILED))
 }
 
@@ -42,6 +43,6 @@ func (s *ControllerTestSuite) TestDeleteAttachedVolume() {
 	targetError := &rest.Error{}
 	s.Require().Error(err)
 	s.Require().ErrorAs(err, &targetError)
-	s.Require().Equal(targetError.Code, codes.FailedPrecondition)
+	s.Require().Equal(codes.FailedPrecondition, targetError.Code)
 	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_VOLUME_DELETE_FAILED))
 }

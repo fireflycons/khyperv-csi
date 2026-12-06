@@ -23,9 +23,10 @@ import (
 	"context"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
-	"github.com/fireflycons/hypervcsi/internal/common"
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/sirupsen/logrus"
+
+	"github.com/fireflycons/hypervcsi/internal/common"
 )
 
 // GetPluginInfo returns metadata of the plugin

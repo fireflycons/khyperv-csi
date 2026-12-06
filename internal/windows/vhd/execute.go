@@ -52,7 +52,7 @@ func IsSlice[T any](v T) bool {
 	t := reflect.TypeOf(v)
 
 	// If it's a pointer, look at what it points to
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 

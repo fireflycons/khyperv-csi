@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,16 +12,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gin-gonic/gin"
+	"github.com/julien040/go-ternary"
+	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/logging"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/controller"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/swaggerui"
-	"github.com/gin-gonic/gin"
-	"github.com/julien040/go-ternary"
-	"github.com/sirupsen/logrus"
-	"google.golang.org/grpc/codes"
 
 	swaggerfiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
@@ -34,6 +36,7 @@ import (
 // Implements Handler interface in golang.org/x/sys/windows/svc
 type hyperVService struct {
 	controller controller.ControllerServer
+	apiKey     string
 }
 
 func (s *hyperVService) Logger() *logrus.Logger {
@@ -85,11 +88,8 @@ func (s *hyperVService) Execute(_ []string, requests <-chan svc.ChangeRequest, c
 	return ssec, errno
 }
 
-func runService(name string, isDebug bool) {
-	var (
-		logger *logrus.Logger
-		err    error
-	)
+func runService(name string, isDebug bool) error {
+	var logger *logrus.Logger
 
 	if isDebug {
 		logger = logging.NewDebug()
@@ -104,23 +104,40 @@ func runService(name string, isDebug bool) {
 		run = debug.Run
 	}
 
+	var apiKey string
+
+	keyFile, err := apiKeyFilePath()
+	if err == nil {
+		apiKey, err = loadApiKey(apiKeyFlag, keyFile)
+	}
+
+	if err != nil {
+		err = fmt.Errorf("%s service cannot start: %w", name, err)
+		logger.Error(err.Error())
+		return err
+	}
+
 	cntrl, err := controller.NewController(logger, pvDirectoryFlag)
 
 	if err != nil {
-		logger.Error(fmt.Sprintf("%s service failed: %v", name, err))
-		return
+		err = fmt.Errorf("%s service failed: %w", name, err)
+		logger.Error(err.Error())
+		return err
 	}
 	err = run(
 		name,
 		&hyperVService{
 			controller: cntrl,
+			apiKey:     apiKey,
 		},
 	)
 	if err != nil {
-		logger.Error(fmt.Sprintf("%s service failed: %v", name, err))
-		return
+		err = fmt.Errorf("%s service failed: %w", name, err)
+		logger.Error(err.Error())
+		return err
 	}
 	logger.Info(fmt.Sprintf("%s service stopped", name))
+	return nil
 }
 
 func (s *hyperVService) serve(ctx context.Context, changes chan<- svc.Status, cancel context.CancelFunc) {
@@ -152,27 +169,13 @@ func (s *hyperVService) serve(ctx context.Context, changes chan<- svc.Status, ca
 func (s *hyperVService) runServer(changes chan<- svc.Status, cancel context.CancelFunc) *http.Server {
 
 	router := gin.New()
-	router.Use(apiKeyMiddleware(s.Logger(), apiKeyFlag), gin.Recovery())
+	router.Use(apiKeyMiddleware(s.Logger(), s.apiKey), gin.Recovery())
 
 	// Add Swagger
 	swaggerui.SwaggerInfo.BasePath = "/"
 
-	ginSwagger.WrapHandler(swaggerfiles.Handler,
-		ginSwagger.URL(fmt.Sprintf("http://localhost:%d/swagger/doc.json", portFlag)),
-		ginSwagger.DefaultModelsExpandDepth(-1))
-
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
-	router.GET("/volume/:name", s.controller.HandleGetVolume)
-	router.POST("/volume/:name/size/:size", s.controller.HandleCreateVolume)
-	router.DELETE("/volume/:id", s.controller.HandleDeleteVolume)
-	router.PUT("/volume/:id/size/:size", s.controller.HandleExpandVolume)
-	router.GET("/volumes", s.controller.HandleListVolumes)
-	router.GET("/capacity", s.controller.HandleGetCapacity)
-	router.PUT("/attachment/:nodeid/volume/:volid", s.controller.HandlePublishVolume)
-	router.DELETE("/attachment/:nodeid/volume/:volid", s.controller.HandleUnpublishVolume)
-	router.GET("/healthz", s.controller.HandleHealthCheck)
-	router.GET("/vms", s.controller.HandleListVMs)
-	router.GET("/vm", s.controller.HandleGetVM)
+	controller.RegisterRoutes(router, s.controller)
 	router.GET("/", func(ctx *gin.Context) {
 		ctx.Redirect(http.StatusFound, "/swagger/index.html")
 	})
@@ -221,6 +224,25 @@ func (s *hyperVService) runServer(changes chan<- svc.Status, cancel context.Canc
 	return httpServer
 }
 
+// isPublicPath reports whether a request path may be served without an API key.
+// Only the swagger UI, the redirect to it and the health check are public.
+func isPublicPath(path string) bool {
+	return path == "/" || path == "/healthz" || strings.HasPrefix(path, "/swagger/")
+}
+
+// apiKeyMatches compares the presented key with the configured one in constant time.
+// Keys are UUIDs, so the comparison ignores case. An empty key never matches.
+func apiKeyMatches(presented, expected string) bool {
+	if presented == "" || expected == "" {
+		return false
+	}
+
+	return subtle.ConstantTimeCompare(
+		[]byte(strings.ToLower(presented)),
+		[]byte(strings.ToLower(expected)),
+	) == 1
+}
+
 // apiKeyMiddleware is a Gin middleware that checks for a valid API key
 // in the "X-Api-Key" header of incoming requests.
 // If the API key is missing or invalid, it aborts the request with a 403 Forbidden response.
@@ -228,40 +250,24 @@ func apiKeyMiddleware(logger *logrus.Logger, apiKey string) gin.HandlerFunc {
 
 	return func(ctx *gin.Context) {
 
-		needApiKey := func() bool {
-			path := ctx.Request.URL.Path
-			for _, p := range []string{"/", "/swagger", "/healthz"} {
-				if p == path || strings.HasPrefix(path, p) {
-					return false
-				}
+		if !isPublicPath(ctx.Request.URL.Path) &&
+			!apiKeyMatches(ctx.Request.Header.Get(constants.ApiKeyHeader), apiKey) {
+
+			remoteAddr := ctx.ClientIP()
+			if remoteAddr == "" {
+				remoteAddr = "<unknown>"
 			}
-			return true
-		}()
 
-		if needApiKey {
-			key := ctx.Request.Header.Get(constants.ApiKeyHeader)
+			logger.
+				WithField("endpoint", ctx.Request.URL.String()).
+				WithField("source", remoteAddr).
+				Warn("Access was denied")
 
-			if key == "" || !strings.EqualFold(key, apiKey) {
-				remoteAddr := func() string {
-					switch {
-					case ctx.ClientIP() != "":
-						return ctx.ClientIP()
-					default:
-						return "<unknown>"
-					}
-				}()
-
-				logger.
-					WithField("endpoint", ctx.Request.URL.String()).
-					WithField("source", remoteAddr).
-					Warn("Access was denied")
-
-				ctx.AbortWithStatusJSON(http.StatusForbidden, &rest.Error{
-					Code:    codes.PermissionDenied,
-					Message: "Invalid API key",
-				})
-				return
-			}
+			ctx.AbortWithStatusJSON(http.StatusForbidden, &rest.Error{
+				Code:    codes.PermissionDenied,
+				Message: "Invalid API key",
+			})
+			return
 		}
 
 		ctx.Next()

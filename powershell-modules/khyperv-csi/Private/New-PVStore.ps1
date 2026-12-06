@@ -6,7 +6,7 @@ function New-PVStore {
         Sort-Object -Descending SizeRemaining |
         Select-Object -First 1
 
-    $pvstore = $volume.DriveLetter + ":\" + $script:PVStoreName
+    $pvstore = Get-DriveStorePath -DriveLetter $volume.DriveLetter
 
     if (-not (Test-Path -PathType Container -Path $pvstore)) {
         try {

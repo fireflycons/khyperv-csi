@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/fireflycons/hypervcsi/internal/common"
 	"github.com/spf13/cobra"
+
+	"github.com/fireflycons/hypervcsi/internal/common"
 )
 
 var sysinfoCmd = &cobra.Command{

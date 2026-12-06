@@ -2,6 +2,7 @@ kind: DaemonSet
 apiVersion: apps/v1
 metadata:
   name: csi-hv-node
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "chart.labels" . | nindent 4 }}
 spec:
@@ -23,16 +24,31 @@ spec:
       priorityClassName: system-node-critical
       serviceAccount: csi-hv-node-sa
       hostNetwork: true
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: csi-hv-plugin
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          args :
+          args:
             - "--endpoint=unix:///csi/csi.sock"
             - "--url={{ .Values.controller.serviceUrl }}"
+            - "--driver-name={{ .Values.driverName }}"
           env:
             - name: LOG_LEVEL
-              value: "{{ .Values.controller.loglevel }}"
+              value: "{{ .Values.controller.logLevel }}"
+            - name: VOLUME_LIMIT
+              value: "{{ .Values.node.volumeLimit }}"
+            - name: VALIDATE_ATTACHMENT
+              value: "{{ .Values.node.validateAttachment }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.node.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # A CSI node plugin must be privileged: it formats block devices
+          # under /dev and mounts them into pod volumes on the host, with the
+          # mounts propagated back (Bidirectional) through /var/lib/kubelet.
           securityContext:
             privileged: true
             capabilities:
@@ -57,6 +73,15 @@ spec:
             - "--v=5"
             - "--csi-address=/csi/csi.sock"
             - "--kubelet-registration-path=/var/lib/kubelet/plugins/{{ .Values.driverName }}/csi.sock"
+          # Runs as root, without capabilities: it creates its registration
+          # socket in the kubelet's root-owned plugins_registry directory and
+          # connects to the plugin's socket, which root owns.
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
             - name: KUBE_NODE_NAME
               valueFrom:

@@ -53,4 +53,8 @@ const (
 const (
 	//nolint:gosec // this is a header name not a value
 	ApiKeyHeader = "X-Api-Key"
+
+	// ApiKeyFileName is the file under %ProgramData%\khypervprovider that
+	// holds the Windows service's API key.
+	ApiKeyFileName = "apikey"
 )

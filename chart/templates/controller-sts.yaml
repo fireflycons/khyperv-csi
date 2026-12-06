@@ -1,8 +1,9 @@
 {{- if eq ( .Values.controller.serviceUrl | default "" ) "" -}}
 {{- fail "controller.serviceUrl must be provided" -}}
 {{- end -}}
-{{- $socketDir := "/var/lib/csi/sockets/pluginproxy/" -}}
-{{- $sock := printf "%s%s" $socketDir "csi.sock" -}}
+{{- $socketDir := .Values.controller.endpointDirectory | trimSuffix "/" -}}
+{{- $sock := printf "%s/csi.sock" $socketDir -}}
+{{- $pluginArgs := list (printf "--driver-name=%s" .Values.driverName) (printf "--debug-addr=:%v" .Values.controller.healthPort) -}}
 
 kind: StatefulSet
 apiVersion: apps/v1
@@ -31,20 +32,21 @@ spec:
       {{- end }}
       priorityClassName: system-cluster-critical
       serviceAccount: csi-hv-controller-sa
+      # Nothing in the controller pod needs root: the plugin only reads the
+      # Hyper-V KVP files (mode 0644) and talks to the sidecars over a socket
+      # in an emptyDir.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: csi-hv-plugin
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-{{- if .Values.controller.caCert }}
-          command:
-          - /bin/sh
-          - -c
           args:
-            - |
-              echo "Installing custom CA certs...";
-              cp /etc/hyperv-csi-plugin/ca.crt /usr/local/share/ca-certificates/ca.crt;
-              update-ca-certificates;
-              echo "Starting main app...";
-              exec {{ .Values.controller.executable }}
+{{- range $pluginArgs }}
+            - {{ . | quote }}
 {{- end }}
           env:
             - name: API_KEY
@@ -58,8 +60,46 @@ spec:
             - name: URL
               value: {{ .Values.controller.serviceUrl }}
             - name: LOG_LEVEL
-              value: "{{ .Values.controller.loglevel }}"
+              value: "{{ .Values.controller.logLevel }}"
+{{- if .Values.controller.caCert }}
+            # Go adds the certificates in these directories to the image's CA
+            # bundle, so the root filesystem stays read-only.
+            - name: SSL_CERT_DIR
+              value: /etc/hyperv-csi-plugin
+{{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.controller.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: health
+              containerPort: {{ .Values.controller.healthPort }}
+              protocol: TCP
+            - name: liveness
+              containerPort: {{ .Values.controller.livenessPort }}
+              protocol: TCP
+          # /health checks the khypervprovider service on the Hyper-V host. An outage
+          # there makes the pod NotReady; restarting the plugin would not fix it.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 30
+            # The plugin allows the service 15s to answer
+            timeoutSeconds: 20
+            failureThreshold: 3
+          # Served by the livenessprobe sidecar, which calls the plugin's CSI Probe
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: liveness
+            initialDelaySeconds: 10
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 5
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -69,7 +109,7 @@ spec:
 {{- if .Values.controller.caCert }}
             - name: ca-cert
               mountPath: /etc/hyperv-csi-plugin
-              readOnly: false
+              readOnly: true
 {{- end }}
         - name: csi-provisioner
           image: registry.k8s.io/sig-storage/csi-provisioner:{{ .Values.csiVersions.provisioner }}
@@ -78,6 +118,12 @@ spec:
             - "--default-fstype=ext4"
             - "--v=5"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -89,6 +135,12 @@ spec:
             - "--reconcile-sync=30m"
             - "--timeout=2m"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
@@ -99,10 +151,31 @@ spec:
             - "--csi-address={{ $sock }}"
             - "--v=5"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
 {{- end }}
+        - name: liveness-probe
+          image: registry.k8s.io/sig-storage/livenessprobe:{{ .Values.csiVersions.livenessprobe }}
+          args:
+            - "--csi-address={{ $sock }}"
+            - "--http-endpoint=:{{ .Values.controller.livenessPort }}"
+          imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: socket-dir
+              mountPath: {{ $socketDir }}
         - name: csi-resizer
           image: registry.k8s.io/sig-storage/csi-resizer:{{ .Values.csiVersions.resizer }}
           args:
@@ -111,6 +184,12 @@ spec:
             - "--v=5"
             - "--handle-volume-inuse-error=false"
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}
+          {{- with .Values.sidecars.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}

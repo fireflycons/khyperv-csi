@@ -3,16 +3,17 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"os"
+
+	"github.com/stretchr/testify/mock"
+	"google.golang.org/grpc/codes"
 
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
-	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
-	"github.com/stretchr/testify/mock"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *ControllerTestSuite) TestCreate() {
@@ -112,14 +113,14 @@ func (s *ControllerTestSuite) TestCreateResourceExhausted() {
 	)
 
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
-	s.shell.EXPECT().Execute(mock.Anything).Return("", "RESOURCE_EXHAUSTED : Insufficient storage", vhd.ErrCapacityExhausted).Once()
+	s.shell.EXPECT().Execute(mock.Anything).Return("", "RESOURCE_EXHAUSTED : Insufficient storage", errors.New("exit status 1")).Once()
 
 	actual, err := s.server.CreateVolume("pv1", size)
 	s.Require().Nil(actual)
 
 	targetErr := &rest.Error{}
 	s.Require().ErrorAs(err, &targetErr)
-	s.Require().Equal(targetErr.Code, codes.ResourceExhausted)
+	s.Require().Equal(codes.ResourceExhausted, targetErr.Code)
 	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_STORAGE_FULL))
 }
 
@@ -144,5 +145,5 @@ func (s *ControllerTestSuite) TestCreateWithDifferentSizeWhenDiskExistsIsError()
 
 	targetErr := &rest.Error{}
 	s.Require().ErrorAs(err, &targetErr)
-	s.Require().Equal(targetErr.Code, codes.AlreadyExists)
+	s.Require().Equal(codes.AlreadyExists, targetErr.Code)
 }

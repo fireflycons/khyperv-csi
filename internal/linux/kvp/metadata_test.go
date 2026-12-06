@@ -5,8 +5,9 @@ package kvp_test
 import (
 	"testing"
 
-	"github.com/fireflycons/hypervcsi/internal/linux/kvp"
 	"github.com/stretchr/testify/require"
+
+	"github.com/fireflycons/hypervcsi/internal/linux/kvp"
 )
 
 func TestMetadata(t *testing.T) {

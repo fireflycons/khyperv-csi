@@ -18,6 +18,6 @@ function Get-VirtualMachines {
 
     } catch {
 
-        throw "INTERNAL : cannot list VMs : " +  + $_.Exception.Message
+        throw "INTERNAL : cannot list VMs : " + $_.Exception.Message
     }
 }

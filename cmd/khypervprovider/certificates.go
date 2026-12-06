@@ -18,6 +18,7 @@ import (
 	"time"
 
 	. "github.com/ahmetb/go-linq/v3"
+
 	"github.com/fireflycons/hypervcsi/internal/windows/win32"
 )
 
@@ -91,12 +92,12 @@ func generateCertificates(certsPath string) error {
 	}
 
 	//nolint:govet // intentional redeclaration of err
-	if err := writePemFile(filepath.Join(certsPath, "ca.crt"), "CERTIFICATE", caDER); err != nil {
+	if err := writePemFile(filepath.Join(certsPath, "ca.crt"), "CERTIFICATE", caDER, false); err != nil {
 		return err
 	}
 
 	//nolint:govet // intentional redeclaration of err
-	if err := writePemFile(filepath.Join(certsPath, "ca.key"), "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(caPriv)); err != nil {
+	if err := writePemFile(filepath.Join(certsPath, "ca.key"), "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(caPriv), true); err != nil {
 		return err
 	}
 
@@ -143,10 +144,10 @@ func generateCertificates(certsPath string) error {
 		return fmt.Errorf("failed to create server certificate: %w", err)
 	}
 
-	if err := writePemFile(filepath.Join(certsPath, "server.crt"), "CERTIFICATE", serverDER); err != nil {
+	if err := writePemFile(filepath.Join(certsPath, "server.crt"), "CERTIFICATE", serverDER, false); err != nil {
 		return err
 	}
-	if err := writePemFile(filepath.Join(certsPath, "server.key"), "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(serverPriv)); err != nil {
+	if err := writePemFile(filepath.Join(certsPath, "server.key"), "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(serverPriv), true); err != nil {
 		return err
 	}
 
@@ -154,7 +155,11 @@ func generateCertificates(certsPath string) error {
 	return nil
 }
 
-func writePemFile(filename, blockType string, bytes []byte) error {
+// writePemFile writes a PEM file. A private one (a key) is made readable only
+// by SYSTEM, which the service runs as, and Administrators. Otherwise it would
+// inherit read access for all users from the install directory. The DACL is
+// set before the key is written, through the handle already open for writing.
+func writePemFile(filename, blockType string, bytes []byte, private bool) error {
 	f, err := os.Create(filename)
 	if err != nil {
 		return fmt.Errorf("failed to create %s: %w", filename, err)
@@ -162,6 +167,12 @@ func writePemFile(filename, blockType string, bytes []byte) error {
 	defer func() {
 		_ = f.Close()
 	}()
+
+	if private {
+		if err := setProtectedDACL(filename, protectedFileSDDL); err != nil {
+			return fmt.Errorf("cannot set permissions on %s: %w", filename, err)
+		}
+	}
 
 	if err := pem.Encode(f, &pem.Block{Type: blockType, Bytes: bytes}); err != nil {
 		return fmt.Errorf("failed to write %s: %w", filename, err)

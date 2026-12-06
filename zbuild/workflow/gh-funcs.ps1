@@ -8,9 +8,9 @@ function Write-Log {
 
 function Get-Version {
 
-    if ($env:GITHUB_REF_NAME -match 'v\d+\.\d+\.\d+') {
-        $env:GITHUB_REF_NAME -replace '^[a-zA-Z]+', ''
+    if ($env:RELEASE_TAG -match 'v\d+\.\d+\.\d+') {
+        $env:RELEASE_TAG -replace '^[a-zA-Z]+', ''
     } else {
-        Get-Content '.\_VERSION .txt' | Select-Object -First 1
+        Get-Content '.\VERSION.txt' | Select-Object -First 1
     }
 }

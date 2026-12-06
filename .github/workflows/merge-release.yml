@@ -1,0 +1,47 @@
+name: merge-release
+
+# Release every pull request merged to master, as v<VERSION.txt>, unless its
+# title contains NO_RELEASE (any case). Merges that don't release are still
+# covered: release notes list every commit since the previous release tag.
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - master
+
+permissions: {}
+
+jobs:
+  tag:
+    if: ${{ github.event.pull_request.merged && !contains(github.event.pull_request.title, 'NO_RELEASE') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the release tag
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      - id: tag
+        name: Create the release tag
+        env:
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: zbuild/workflow/release-tag.sh
+
+  release:
+    needs: tag
+    permissions:
+      contents: write  # release.yml's publish job creates the release
+    # actionlint (v1.7.12) rejects the $/ self-repository syntax zizmor prefers.
+    uses: ./.github/workflows/release.yml  # zizmor: ignore[self-repository]
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets:
+      DOCKERHUB_PAT: ${{ secrets.DOCKERHUB_PAT }}

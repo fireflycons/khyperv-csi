@@ -7,14 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"time"
 
-	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
-	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/eventlog"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"github.com/fireflycons/hypervcsi/cmd/khypervprovider/psmodule"
+	"github.com/fireflycons/hypervcsi/internal/constants"
 )
 
 var removeCmd = &cobra.Command{
@@ -105,6 +108,15 @@ func doRemove() error {
 	// remove eventlog
 	if err := eventlog.Remove(constants.ServiceName); err != nil {
 		psmodule.InstallLog.Printf("Cannot remove eventlog: %v", err)
+	}
+
+	// remove API key file and its directory
+	if keyFile, err := apiKeyFilePath(); err != nil {
+		psmodule.InstallLog.Printf("Cannot remove API key file: %v", err)
+	} else if err := os.RemoveAll(filepath.Dir(keyFile)); err != nil {
+		psmodule.InstallLog.Printf("Cannot remove API key file: %v", err)
+	} else {
+		psmodule.InstallLog.Println("API key file removed")
 	}
 
 	// remove module

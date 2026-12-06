@@ -6,14 +6,14 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/fireflycons/hypervcsi/internal/constants"
-	"github.com/fireflycons/hypervcsi/internal/models"
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
-	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
-	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/constants"
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
+	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 )
 
 // ControllerServer implements the backend in Hyper-V land
@@ -26,7 +26,7 @@ type ControllerServer interface {
 	CreateVolume(name string, size int64) (*rest.GetVolumeResponse, error)
 	DeleteVolume(volId string) error
 	GetCapacity() (*rest.GetCapacityResponse, error)
-	ListVolumes(maxEntries int32, nextToken string) (*models.ListVHDResponse, error)
+	ListVolumes(maxEntries int32, nextToken string) (*rest.ListVolumesResponse, error)
 	GetVolume(name string) (*rest.GetVolumeResponse, error)
 	ListVms() (*rest.ListVMResponse, error)
 	GetVm(nodeID string) (*rest.GetVMResponse, error)

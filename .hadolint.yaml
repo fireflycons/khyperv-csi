@@ -1,0 +1,7 @@
+# hadolint configuration (https://github.com/hadolint/hadolint#configure).
+failure-threshold: info
+ignored:
+  # Pin versions in apk add: an Alpine branch drops a package's old versions
+  # when it ships a fix, so pinned builds break. The base image is pinned to a
+  # minor release instead, and the release workflow scans the image with trivy.
+  - DL3018

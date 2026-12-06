@@ -47,18 +47,6 @@ const (
 	volumeModeFilesystem = "filesystem"
 )
 
-var (
-	// This annotation is added to a PV to indicate that the volume should be
-	// not formatted. Useful for cases if the user wants to reuse an existing
-	// volume. We support using either the legacy driver name
-	// (io.fireflycons.csi.hyperv) or the modern driver name
-	// (hyperv.csi.fireflycons.io).
-	annsNoFormatVolume = []string{
-		DefaultDriverName + "/noformat",
-		DefaultDriverNameRDN + "/noformat",
-	}
-)
-
 // NodeStageVolume mounts the volume to a staging path on the node. This is
 // called by the CO before NodePublishVolume and is used to temporary mount the
 // volume to a staging path. Once mounted, NodePublishVolume will make sure to
@@ -74,6 +62,10 @@ func (d *Driver) NodeStageVolume(ctx context.Context, req *csi.NodeStageVolumeRe
 
 	if req.VolumeCapability == nil {
 		return nil, status.Error(codes.InvalidArgument, "NodeStageVolume Volume Capability must be provided")
+	}
+
+	if req.VolumeCapability.GetBlock() == nil && req.VolumeCapability.GetMount() == nil {
+		return nil, status.Error(codes.InvalidArgument, "NodeStageVolume Volume Capability must have an access type of mount or block")
 	}
 
 	log := d.log.WithFields(logrus.Fields{
@@ -123,37 +115,24 @@ func (d *Driver) NodeStageVolume(ctx context.Context, req *csi.NodeStageVolumeRe
 
 	log.Info("checking if the disk needs formatting")
 
-	var noFormat bool
-	for _, ann := range annsNoFormatVolume {
-		_, noFormat = req.VolumeContext[ann]
-		if noFormat {
-			break
+	if d.validateAttachment {
+		if err = d.mounter.IsAttached(source); err != nil {
+			return nil, fmt.Errorf("error retrieving the attachement status %q: %w", source, err)
 		}
 	}
-	if noFormat {
-		log.Info("skipping formatting the source device")
+
+	formatted, err := d.mounter.IsFormatted(source)
+	if err != nil {
+		return nil, err
+	}
+
+	if !formatted {
+		log.Info("formatting the volume for staging")
+		if err = d.mounter.Format(source, fsType); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
 	} else {
-		if d.validateAttachment {
-			//nolint:govet // intentional redeclaration of err
-			if err := d.mounter.IsAttached(source); err != nil {
-				return nil, fmt.Errorf("error retrieving the attachement status %q: %w", source, err)
-			}
-		}
-
-		//nolint:govet // intentional redeclaration of err
-		formatted, err := d.mounter.IsFormatted(source)
-		if err != nil {
-			return nil, err
-		}
-
-		if !formatted {
-			log.Info("formatting the volume for staging")
-			if err := d.mounter.Format(source, fsType); err != nil {
-				return nil, status.Error(codes.Internal, err.Error())
-			}
-		} else {
-			log.Info("source device is already formatted")
-		}
+		log.Info("source device is already formatted")
 	}
 
 	log.Info("mounting the volume for staging")

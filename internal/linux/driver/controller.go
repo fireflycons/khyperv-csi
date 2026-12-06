@@ -29,9 +29,6 @@ import (
 	"strings"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
-	"github.com/fireflycons/hypervcsi/internal/common"
-	"github.com/fireflycons/hypervcsi/internal/constants"
-	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/text/language"
@@ -40,6 +37,10 @@ import (
 	"google.golang.org/grpc/status"
 	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
 	"k8s.io/apimachinery/pkg/util/sets"
+
+	"github.com/fireflycons/hypervcsi/internal/common"
+	"github.com/fireflycons/hypervcsi/internal/constants"
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
 )
 
 var (
@@ -211,6 +212,10 @@ func (d *Driver) ControllerExpandVolume(ctx context.Context, req *csi.Controller
 		return nil, err
 	}
 
+	if req.CapacityRange == nil {
+		return nil, status.Error(codes.InvalidArgument, "ControllerExpandVolume Capacity Range must be provided")
+	}
+
 	log := d.log.WithFields(logrus.Fields{
 		"volume_id":       req.VolumeId,
 		"method":          "controller_expand_volume",
@@ -241,7 +246,7 @@ func (d *Driver) ControllerExpandVolume(ctx context.Context, req *csi.Controller
 
 	resp, err := d.hypervClient.ExpandVolume(ctx, req.VolumeId, resizeBytes)
 	if err != nil {
-		return nil, processErrorReturn(err, log, "controller_expand_volume - expand vaolume failed")
+		return nil, processErrorReturn(err, log, "controller_expand_volume - expand volume failed")
 	}
 
 	log = log.WithField("new_volume_size", common.FormatBytes(resp.CapacityBytes))
@@ -261,11 +266,11 @@ func (d *Driver) ControllerExpandVolume(ctx context.Context, req *csi.Controller
 // ValidateVolumeCapabilities checks whether the volume capabilities requested are supported.
 func (d *Driver) ValidateVolumeCapabilities(ctx context.Context, req *csi.ValidateVolumeCapabilitiesRequest) (*csi.ValidateVolumeCapabilitiesResponse, error) {
 
-	if err := validateIds("ControllerUnpublishVolume", volumeIdentifier(req.VolumeId)); err != nil {
+	if err := validateIds("ValidateVolumeCapabilities", volumeIdentifier(req.VolumeId)); err != nil {
 		return nil, err
 	}
 
-	if req.VolumeCapabilities == nil {
+	if len(req.VolumeCapabilities) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "ValidateVolumeCapabilities Volume Capabilities must be provided")
 	}
 
@@ -284,14 +289,20 @@ func (d *Driver) ValidateVolumeCapabilities(ctx context.Context, req *csi.Valida
 		return nil, processErrorReturn(err, log, "get volume")
 	}
 
-	// Since we don't have topology constraints, then because it exists, it's valid
+	if violations := validateCapabilities(req.VolumeCapabilities); len(violations) > 0 {
+		msg := strings.Join(violations, ", ")
+		log.WithField("violations", msg).Info("unsupported capabilities")
+		return &csi.ValidateVolumeCapabilitiesResponse{
+			Message: msg,
+		}, nil
+	}
+
+	// There are no topology constraints, so a volume that exists supports every capability that passes validation
 	resp := &csi.ValidateVolumeCapabilitiesResponse{
 		Confirmed: &csi.ValidateVolumeCapabilitiesResponse_Confirmed{
-			VolumeCapabilities: []*csi.VolumeCapability{
-				{
-					AccessMode: supportedAccessMode,
-				},
-			},
+			VolumeContext:      req.VolumeContext,
+			VolumeCapabilities: req.VolumeCapabilities,
+			Parameters:         req.Parameters,
 		},
 	}
 
@@ -326,10 +337,18 @@ func (d *Driver) ListVolumes(ctx context.Context, req *csi.ListVolumesRequest) (
 	}
 
 	for _, v := range volumesResp.Volumes {
+		publishedNodeIds := []string{}
+		if v.Host != nil && *v.Host != "" {
+			publishedNodeIds = append(publishedNodeIds, nodeIDFromVMId(*v.Host))
+		}
+
 		resp.Entries = append(resp.Entries, &csi.ListVolumesResponse_Entry{
 			Volume: &csi.Volume{
 				VolumeId:      v.DiskIdentifier,
 				CapacityBytes: v.Size,
+			},
+			Status: &csi.ListVolumesResponse_VolumeStatus{
+				PublishedNodeIds: publishedNodeIds,
 			},
 		})
 	}
@@ -437,6 +456,20 @@ func validateCapabilities(caps []*csi.VolumeCapability) []string {
 	}
 
 	return violations.List()
+}
+
+// nodeIDFromVMId formats a Hyper-V VM ID as the node ID that the node plugin
+// reports in NodeGetInfo. The node reads its ID from the KVP VirtualMachineId
+// key, which is an upper-case UUID, whereas Hyper-V on the server formats VM IDs
+// in lower case. The CO compares published node IDs as plain strings, so the
+// case must match. A value that is not a UUID is returned unchanged.
+func nodeIDFromVMId(vmID string) string {
+	id, err := uuid.Parse(vmID)
+	if err != nil {
+		return vmID
+	}
+
+	return strings.ToUpper(id.String())
 }
 
 // extractStorage extracts the storage size in bytes from the given capacity

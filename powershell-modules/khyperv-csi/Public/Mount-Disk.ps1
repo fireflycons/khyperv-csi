@@ -4,7 +4,9 @@ function Mount-Disk {
             Mounts a VHD to a Virtual Machine
 
         .DESCRIPTION
-            Mount a VHD to the first available slot on the given VM's SCSI interface
+            Mount a VHD to the first available slot on the given VM's SCSI interface.
+            If the VHD is already attached to this VM, returns that drive.
+            If it is attached to any other VM, throws FAILED_PRECONDITION.
 
         .PARAMETER VMName
 
@@ -79,6 +81,16 @@ function Mount-Disk {
             $locs = $controller.Drives.ControllerLocation | Sort-Object
             (0..63) | Where-Object { $_ -notin $locs } | Select-Object -First 1
         }
+    }
+
+    # A disk may be attached to only one VM. Look at the drives of every VM,
+    # because Get-VHD only reports a disk as attached while its VM is running.
+    $otherDrive = Get-AttachedStoreDrive -PVStore (Split-Path -Path $DiskPath -Parent) |
+        Where-Object { $_.Path -eq $DiskPath -and "$($_.VMId)" -ne "$($vm.Id)" } |
+        Select-Object -First 1
+
+    if ($otherDrive) {
+        throw "FAILED_PRECONDITION : Disk is attached to another VM ($($otherDrive.VMName))"
     }
 
     # If we get here, then we have a controller and location

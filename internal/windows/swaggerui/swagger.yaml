@@ -29,6 +29,7 @@ definitions:
   rest.ExpandVolumeResponse:
     properties:
       capacityBytes:
+        format: int64
         type: integer
       nodeExpansionRequired:
         type: boolean
@@ -40,11 +41,13 @@ definitions:
           AvailableCapacity is the available space in bytes
           on the disk where the PV Store resides for creating
           new persistent volumes.
+        format: int64
         type: integer
       minimumVolumeSize:
         description: |-
           MinimumVolumeSize is the minimum size of a volume that can be provisioned.
           Requests for smaller volumes will result in a volume of this size being provisioned.
+        format: int64
         type: integer
     type: object
   rest.GetVMResponse:
@@ -127,6 +130,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          description: Invalid arguments
+          schema:
+            $ref: '#/definitions/rest.Error'
         "403":
           description: Access denied
           schema:
@@ -163,6 +170,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          description: Invalid arguments
+          schema:
+            $ref: '#/definitions/rest.Error'
         "403":
           description: Access denied
           schema:
@@ -246,6 +257,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/rest.GetVMResponse'
+        "400":
+          description: Invalid arguments
+          schema:
+            $ref: '#/definitions/rest.Error'
         "500":
           description: Internal Server Error
           schema:

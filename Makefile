@@ -1,4 +1,4 @@
-VERSION ?= 0.1.0
+VERSION ?= 0.2.0
 export
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
@@ -36,9 +36,42 @@ else
 	MAIN_DIR = ./cmd/csi
 	CGO = CGO_ENABLED=0
 	PSMODULE_TARGET =
+	POWERSHELL = pwsh -NoProfile -NonInteractive
 
 endif
 COMMIT_HASH = $(shell git rev-parse --short HEAD)
+GOVULNCHECK_VERSION = v1.10.0
+ACTIONLINT_VERSION = v1.7.12
+SHFMT_VERSION = v3.12.0
+KUBECONFORM_VERSION = v0.8.0
+SHELLCHECK_VERSION = v0.12.0
+SHELLCHECK_SHA256 = 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
+ZIZMOR_SHA256 = 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+# The swag CLI matches the swag library in go.mod, so regenerated docs match it.
+SWAG_VERSION = $(word 2,$(shell go list -m github.com/swaggo/swag))
+unexport SWAG_VERSION
+TRIVY_VERSION = 0.77.0
+TRIVY_SHA256 = c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+HADOLINT_VERSION = v2.15.1
+HADOLINT_URL = https://github.com/hadolint/hadolint/releases/download/$(HADOLINT_VERSION)
+ifeq ($(OS),Windows_NT)
+	HADOLINT = temp/hadolint-$(HADOLINT_VERSION)/hadolint.exe
+	HADOLINT_ASSET = hadolint-windows-x86_64.exe
+	HADOLINT_SHA256 = 01d927294962b5387f9ead4f18679158452be4f17c765ad0bdffe5264b9c7b0a
+	FETCH_TOOL = $(POWERSHELL) -File zbuild/make/fetch-tool.ps1
+else
+	HADOLINT = temp/hadolint-$(HADOLINT_VERSION)/hadolint
+	HADOLINT_ASSET = hadolint-linux-x86_64
+	HADOLINT_SHA256 = c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+	FETCH_TOOL = zbuild/make/fetch-tool.sh
+endif
+# Kubernetes versions to validate the chart against: the minimum (keep in step
+# with kubeVersion in chart/Chart.yaml), the test cluster's minor and the latest.
+# Each needs a schema in https://github.com/yannh/kubernetes-json-schema.
+K8S_MIN_VERSION = 1.20.0
+K8S_VERSIONS = 1.20.15 1.35.11 1.37.3
+# ZIZMOR_VERSION is also set in .github/workflows/push.yml (zizmor-action).
+ZIZMOR_VERSION = 1.33.1
 
 .PHONY: help
 
@@ -88,13 +121,45 @@ else
 endif
 
 .PHONY: install-tools
-install-tools: bin/$(MOCKERY)  ## Install build tools
+ifeq ($(detected_OS),Windows)
+install-tools: bin/$(MOCKERY) swag $(HADOLINT) ## Install the build and lint tools (see zbuild/make/README.md)
+else
+install-tools: bin/$(MOCKERY) swag bin/shellcheck bin/zizmor $(HADOLINT) \
+	temp/actionlint-$(ACTIONLINT_VERSION)/actionlint temp/shfmt-$(SHFMT_VERSION)/shfmt \
+	temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform temp/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck \
+	temp/trivy-$(TRIVY_VERSION)/trivy ## Install the build and lint tools (see zbuild/make/README.md)
+endif
+
+.PHONY: check-tools
+check-tools: ## (Linux) Report which developer tools are missing
+	@zbuild/make/check-tools.sh
+
+.PHONY: swag
+swag: ## Install the swag CLI at the go.mod version (go install, into GOBIN)
+	go install github.com/swaggo/swag/cmd/swag@$(SWAG_VERSION)
+
+# shellcheck and zizmor go into bin/, where the lint targets look first. An
+# existing copy is kept: delete it to install the pinned version.
+bin/shellcheck:
+	zbuild/make/fetch-tool.sh https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/shellcheck-$(SHELLCHECK_VERSION).linux.x86_64.tar.gz $(SHELLCHECK_SHA256) temp/shellcheck.tar.gz
+	mkdir -p bin
+	tar -xzf temp/shellcheck.tar.gz -C bin --strip-components=1 shellcheck-$(SHELLCHECK_VERSION)/shellcheck
+	rm temp/shellcheck.tar.gz
+
+bin/zizmor:
+	zbuild/make/fetch-tool.sh https://github.com/zizmorcore/zizmor/releases/download/v$(ZIZMOR_VERSION)/zizmor-x86_64-unknown-linux-gnu.tar.gz $(ZIZMOR_SHA256) temp/zizmor.tar.gz
+	mkdir -p bin
+	tar -xzf temp/zizmor.tar.gz -C bin zizmor
+	rm temp/zizmor.tar.gz
+
+temp/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck:
+	GOBIN="$(CURDIR)/temp/govulncheck-$(GOVULNCHECK_VERSION)" go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
 
 ##@ Build
 
 # ------------ MOCKS -------------
-temp/mocks.build: install-tools $(MOCK_TARGETS) go.mod
+temp/mocks.build: bin/$(MOCKERY) $(MOCK_TARGETS) go.mod
 ifeq ($(detected_OS),Windows)
 	@if not exist temp mkdir temp
 else
@@ -108,7 +173,7 @@ mocks: temp/mocks.build
 
 # ------------ SWAGGER -------------
 $(SWAGDIR)/swaggerui/docs.go: $(SWAGGERFILES)
-	swag fmt -g (SWAGDIR)/controller/routes.go
+	swag fmt -g $(SWAGDIR)/controller/routes.go
 	swag init -g $(SWAGDIR)/controller/routes.go --output $(SWAGDIR)/swaggerui
 
 .PHONY: swagger
@@ -185,6 +250,10 @@ test: $(TEST_TARGETS) ## Test components approriate for OS this runs on
 	@go test -timeout 1m -v ./...
 
 
+.PHONY: test-powershell
+test-powershell: ## Lint (PSScriptAnalyzer) and test (Pester) the PowerShell module. Needs pwsh on Linux
+	@$(POWERSHELL) -File powershell-modules/Invoke-Tests.ps1
+
 temp/golangci-lint.ok: .golangci.yml $(SOURCE_FILES) $(LOGGING_FILES)
 	golangci-lint run --timeout 2m30s ./...
 ifeq ($(detected_OS),Windows)
@@ -201,3 +270,62 @@ lint-windows: powershell temp/golangci-lint.ok
 .PHONY: lint
 lint: $(LINT_TARGETS) temp/golangci-lint.ok	## Run linter over source code
 
+.PHONY: lint-all
+lint-all: lint test-powershell lint-chart lint-workflows lint-shell lint-docker vulncheck ## (Linux) Run every linter, the PowerShell analyzer and tests, and vulncheck
+
+.PHONY: fmt
+fmt: ## Format Go source (gofmt, goimports) and tidy go.mod
+	golangci-lint fmt
+	go mod tidy
+
+.PHONY: vulncheck
+vulncheck: ## (Linux) Check the Linux and Windows builds for known vulnerabilities (govulncheck)
+	@zbuild/workflow/vulncheck.sh
+
+.PHONY: lint-workflows
+lint-workflows: actionlint zizmor ## (Linux) Lint the GitHub Actions workflows
+
+.PHONY: actionlint
+actionlint: temp/actionlint-$(ACTIONLINT_VERSION)/actionlint ## (Linux) actionlint, with shellcheck on run: scripts when installed
+	@PATH="$(CURDIR)/bin:$$PATH" temp/actionlint-$(ACTIONLINT_VERSION)/actionlint
+
+temp/actionlint-$(ACTIONLINT_VERSION)/actionlint:
+	GOBIN="$(CURDIR)/temp/actionlint-$(ACTIONLINT_VERSION)" go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+
+.PHONY: zizmor
+zizmor: ## (Linux) zizmor security audit of the workflows and dependabot.yml (zizmor $(ZIZMOR_VERSION) in bin/ or on PATH)
+	@PATH="$(CURDIR)/bin:$$PATH"; command -v zizmor >/dev/null || { echo "zizmor not found: run make install-tools"; exit 1; }
+	@PATH="$(CURDIR)/bin:$$PATH" zizmor --offline --no-progress .github/
+
+.PHONY: lint-shell
+lint-shell: temp/shfmt-$(SHFMT_VERSION)/shfmt ## (Linux) shellcheck and shfmt (style from .editorconfig) on the shell scripts
+	@PATH="$(CURDIR)/bin:$$PATH"; command -v shellcheck >/dev/null || { echo "shellcheck not found: run make install-tools"; exit 1; }
+	@git ls-files -z '*.sh' '*.bash' | PATH="$(CURDIR)/bin:$$PATH" xargs -0 shellcheck
+	@git ls-files -z '*.sh' '*.bash' | xargs -0 temp/shfmt-$(SHFMT_VERSION)/shfmt -d
+
+temp/shfmt-$(SHFMT_VERSION)/shfmt:
+	GOBIN="$(CURDIR)/temp/shfmt-$(SHFMT_VERSION)" go install mvdan.cc/sh/v3/cmd/shfmt@$(SHFMT_VERSION)
+
+.PHONY: lint-chart
+lint-chart: temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform ## Lint the Helm chart and validate the rendered manifests (kubeconform)
+	@KUBECONFORM=temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform zbuild/workflow/lint-chart.sh
+
+temp/kubeconform-$(KUBECONFORM_VERSION)/kubeconform:
+	GOBIN="$(CURDIR)/temp/kubeconform-$(KUBECONFORM_VERSION)" go install github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION)
+
+.PHONY: lint-docker
+lint-docker: $(HADOLINT) ## Lint the Dockerfile with hadolint (config: .hadolint.yaml)
+	$(HADOLINT) docker/Dockerfile
+
+$(HADOLINT):
+	$(FETCH_TOOL) $(HADOLINT_URL)/$(HADOLINT_ASSET) $(HADOLINT_SHA256) $@
+
+.PHONY: scan-image
+scan-image: temp/trivy-$(TRIVY_VERSION)/trivy ## (Linux) Fail if IMAGE has fixable HIGH or CRITICAL vulnerabilities (trivy)
+	@test -n "$(IMAGE)" || { echo "Set IMAGE, e.g. make scan-image IMAGE=fireflycons/hyperv-csi-plugin:0.1.0"; exit 1; }
+	temp/trivy-$(TRIVY_VERSION)/trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed --no-progress "$(IMAGE)"
+
+temp/trivy-$(TRIVY_VERSION)/trivy:
+	zbuild/make/fetch-tool.sh https://github.com/aquasecurity/trivy/releases/download/v$(TRIVY_VERSION)/trivy_$(TRIVY_VERSION)_Linux-64bit.tar.gz $(TRIVY_SHA256) temp/trivy-$(TRIVY_VERSION)/trivy.tar.gz
+	tar -xzf temp/trivy-$(TRIVY_VERSION)/trivy.tar.gz -C temp/trivy-$(TRIVY_VERSION) trivy
+	rm temp/trivy-$(TRIVY_VERSION)/trivy.tar.gz

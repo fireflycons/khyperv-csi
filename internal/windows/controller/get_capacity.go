@@ -3,11 +3,12 @@
 package controller
 
 import (
+	"github.com/sirupsen/logrus"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
-	"github.com/sirupsen/logrus"
 )
 
 func (s *controllerServer) GetCapacity() (*rest.GetCapacityResponse, error) {

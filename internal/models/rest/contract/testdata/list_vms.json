@@ -1,0 +1,16 @@
+{
+  "VMs": [
+    {
+      "Name": "node-1",
+      "Id": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+      "Path": "C:\\ProgramData\\Microsoft\\Windows\\Hyper-V",
+      "Generation": 2
+    },
+    {
+      "Name": "node-2",
+      "Id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+      "Path": "C:\\ProgramData\\Microsoft\\Windows\\Hyper-V",
+      "Generation": 1
+    }
+  ]
+}

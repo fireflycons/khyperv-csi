@@ -1,0 +1,18 @@
+{
+  "volumes": [
+    {
+      "Path": "C:\\Kubernetes Persistent Volumes\\pvc-1;0F8FAD5B-D9CB-469F-A165-70867728950E.vhdx",
+      "Name": "pvc-1",
+      "Size": 1073741824,
+      "DiskIdentifier": "0F8FAD5B-D9CB-469F-A165-70867728950E",
+      "Host": "7C9E6679-7425-40DE-944B-E07FC1F90AE7"
+    },
+    {
+      "Path": "C:\\Kubernetes Persistent Volumes\\pvc-2;3F2504E0-4F89-11D3-9A0C-0305E82C3301.vhdx",
+      "Name": "pvc-2",
+      "Size": 2147483648,
+      "DiskIdentifier": "3F2504E0-4F89-11D3-9A0C-0305E82C3301"
+    }
+  ],
+  "next_token": "2"
+}

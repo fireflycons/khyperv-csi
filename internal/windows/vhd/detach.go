@@ -2,18 +2,28 @@
 
 package vhd
 
-import "github.com/fireflycons/hypervcsi/internal/windows/powershell"
+import (
+	"errors"
 
+	"google.golang.org/grpc/codes"
+
+	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
+)
+
+// Detach detaches the disk from the VM. It succeeds if the disk or the VM
+// no longer exists, as CSI requires of ControllerUnpublishVolume.
 func Detach(runner powershell.Runner, store, diskId, nodeId string) error {
 
 	// Get the disk path from the ID
 	disk, err := GetByID(runner, store, diskId)
 	if err != nil {
-		return err
-	}
+		if restErr := (&rest.Error{}); errors.As(err, &restErr) && restErr.Code == codes.NotFound {
+			// A deleted disk is not attached to anything.
+			return nil
+		}
 
-	if disk == nil {
-		return ErrInvalidDiskId
+		return err
 	}
 
 	return execute(

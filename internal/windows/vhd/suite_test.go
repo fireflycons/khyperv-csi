@@ -14,12 +14,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/suite"
+
 	"github.com/fireflycons/hypervcsi/internal/constants"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 	"github.com/fireflycons/hypervcsi/internal/windows/win32"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/suite"
 )
 
 // VHDTestSuite tests low-level interaction with Hyper-V.
@@ -34,7 +35,7 @@ type VHDTestSuite struct {
 	vmStore string
 	vm      *rest.GetVMResponse
 	runner  powershell.Runner
-	logger  powershell.LogAdapter
+	logger  *powershell.LogAdapter
 }
 
 const (
@@ -94,7 +95,7 @@ func (s *VHDTestSuite) SetupSuite() {
 	}
 
 	s.runner = runner
-	s.logger = *switchableLog
+	s.logger = switchableLog
 
 	fp := filepath.Join(os.TempDir(), "khypervcsi-test", "disks")
 
