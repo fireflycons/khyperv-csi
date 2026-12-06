@@ -87,33 +87,41 @@ func TestWriteApiKeyFile(t *testing.T) {
 
 	for _, p := range []string{filepath.Dir(path), path} {
 		t.Run("only SYSTEM and Administrators can access "+filepath.Base(p), func(t *testing.T) {
-			sd, err := windows.GetNamedSecurityInfo(p, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
-			require.NoError(t, err)
-
-			control, _, err := sd.Control()
-			require.NoError(t, err)
-			assert.NotZero(t, control&windows.SE_DACL_PROTECTED, "DACL must not inherit from the parent")
-
-			dacl, _, err := sd.DACL()
-			require.NoError(t, err)
-			require.NotNil(t, dacl)
-
-			system, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
-			require.NoError(t, err)
-			admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
-			require.NoError(t, err)
-
-			require.Equal(t, uint16(2), dacl.AceCount, "SDDL: %s", sd.String())
-
-			for i := range uint32(dacl.AceCount) {
-				var ace *windows.ACCESS_ALLOWED_ACE
-				require.NoError(t, windows.GetAce(dacl, i, &ace))
-
-				assert.Equal(t, uint8(windows.ACCESS_ALLOWED_ACE_TYPE), ace.Header.AceType)
-
-				sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
-				assert.True(t, sid.Equals(system) || sid.Equals(admins), "unexpected trustee %s", sid.String())
-			}
+			assertProtectedDACL(t, p)
 		})
+	}
+}
+
+// assertProtectedDACL checks that only SYSTEM and Administrators can access
+// the file or directory at p, and that it inherits nothing from its parent.
+func assertProtectedDACL(t *testing.T, p string) {
+	t.Helper()
+
+	sd, err := windows.GetNamedSecurityInfo(p, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	require.NoError(t, err)
+
+	control, _, err := sd.Control()
+	require.NoError(t, err)
+	assert.NotZero(t, control&windows.SE_DACL_PROTECTED, "DACL must not inherit from the parent")
+
+	dacl, _, err := sd.DACL()
+	require.NoError(t, err)
+	require.NotNil(t, dacl)
+
+	system, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	require.NoError(t, err)
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	require.NoError(t, err)
+
+	require.Equal(t, uint16(2), dacl.AceCount, "SDDL: %s", sd.String())
+
+	for i := range uint32(dacl.AceCount) {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		require.NoError(t, windows.GetAce(dacl, i, &ace))
+
+		assert.Equal(t, uint8(windows.ACCESS_ALLOWED_ACE_TYPE), ace.Header.AceType)
+
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		assert.True(t, sid.Equals(system) || sid.Equals(admins), "unexpected trustee %s", sid.String())
 	}
 }

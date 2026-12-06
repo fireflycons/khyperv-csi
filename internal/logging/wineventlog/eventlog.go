@@ -3,16 +3,18 @@
 package wineventlog
 
 import (
-	"errors"
 	"fmt"
-	"syscall"
 
 	"github.com/sirupsen/logrus"
+	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc/debug"
 	"golang.org/x/sys/windows/svc/eventlog"
 
 	"github.com/fireflycons/hypervcsi/internal/constants"
 )
+
+// eventSourceKeyPrefix is where eventlog registers sources in the Application log.
+const eventSourceKeyPrefix = `SYSTEM\CurrentControlSet\Services\EventLog\Application\`
 
 type WinEventLogHook struct {
 	log          debug.Log
@@ -72,18 +74,35 @@ func (h *WinEventLogHook) Fire(e *logrus.Entry) error {
 }
 
 func RegisterEventSource() error {
-	err := eventlog.InstallAsEventCreate(
-		constants.ServiceName,
-		eventlog.Info|eventlog.Warning|eventlog.Error,
-	)
-	if err != nil {
-		// Already registered? (common case)
-		if errors.Is(err, syscall.ERROR_ALREADY_EXISTS) {
-			return nil
-		}
-		return fmt.Errorf("failed to register event source %q: %w", constants.ServiceName, err)
+	return registerEventSource(constants.ServiceName)
+}
+
+// registerEventSource registers src in the Application log, unless it is
+// registered already. That is the usual case: install registers the source,
+// then the service calls this again each time it starts. eventlog's install
+// fails for an existing source with a plain error, not a syscall errno, so
+// check for the registry key first.
+func registerEventSource(src string) error {
+	if eventSourceRegistered(src) {
+		return nil
 	}
+
+	if err := eventlog.InstallAsEventCreate(src, eventlog.Info|eventlog.Warning|eventlog.Error); err != nil {
+		return fmt.Errorf("failed to register event source %q: %w", src, err)
+	}
+
 	return nil
+}
+
+func eventSourceRegistered(src string) bool {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, eventSourceKeyPrefix+src, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+
+	_ = k.Close()
+
+	return true
 }
 
 // UnregisterEventSource removes an event source from the Windows Event Log.
