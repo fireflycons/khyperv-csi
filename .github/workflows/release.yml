@@ -6,6 +6,21 @@ on:
     # run only against tags
     tags:
       - "v*.*.*"
+  # Called by merge-release.yml after it tags a merged pull request. A tag
+  # created with GITHUB_TOKEN does not trigger the push event above.
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, already created, e.g. v1.2.0
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_PAT:
+        required: true
+
+# The tag being released, from either trigger. Every job checks it out.
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 # Read-only by default; only the publish job writes (it creates the release).
 permissions:
@@ -20,6 +35,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Lint and test
@@ -34,6 +50,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Install Go
@@ -54,6 +71,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Install Go
@@ -84,6 +102,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Install Go
@@ -97,7 +116,7 @@ jobs:
 
       - name: Build
         run: |
-          export VERSION=${GITHUB_REF_NAME##v}
+          export VERSION=${RELEASE_TAG##v}
           make executable
 
       - name: 'Upload Artifact'
@@ -130,6 +149,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -142,22 +162,22 @@ jobs:
         run: |
           chmod +x ./linux-csi-driver/*
           driver=$(basename "$(find ./linux-csi-driver -type f -name '*')")
-          tag=${GITHUB_REF_NAME##v}
+          tag=${RELEASE_TAG##v}
           cp "./linux-csi-driver/$driver" "$driver"
           docker build -t "fireflycons/hyperv-csi-plugin:$tag" --build-arg "EXECUTABLE=$driver" -f docker/Dockerfile .
 
       - name: Scan Docker Image
-        run: make scan-image IMAGE="fireflycons/hyperv-csi-plugin:${GITHUB_REF_NAME##v}"
+        run: make scan-image IMAGE="fireflycons/hyperv-csi-plugin:${RELEASE_TAG##v}"
 
       - name: Push Docker Image
         run: |
-          tag=${GITHUB_REF_NAME##v}
+          tag=${RELEASE_TAG##v}
           docker push "fireflycons/hyperv-csi-plugin:$tag"
 
       - name: Generate release notes
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: zbuild/workflow/release-notes.sh "$GITHUB_REF_NAME" "$REPO_URL" > notes.md
+        run: zbuild/workflow/release-notes.sh "$RELEASE_TAG" "$REPO_URL" > notes.md
 
       - name: Prepare Artifacts
         run: |
@@ -171,7 +191,7 @@ jobs:
           zip -j "./dist/${service%.exe}_windows_amd64.zip" "./windows-service/${service}"
 
           rm -f ./*.tgz
-          helm package --version "${GITHUB_REF_NAME##v}" --app-version "${GITHUB_REF_NAME##v}" chart
+          helm package --version "${RELEASE_TAG##v}" --app-version "${RELEASE_TAG##v}" chart
           mv ./*.tgz ./dist/
 
       - name: Create GitHub Release
@@ -179,5 +199,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag \
-            --title "Release $GITHUB_REF_NAME" --notes-file notes.md ./dist/*
+          gh release create "$RELEASE_TAG" --verify-tag \
+            --title "Release $RELEASE_TAG" --notes-file notes.md ./dist/*

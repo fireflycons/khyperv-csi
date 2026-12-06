@@ -9,5 +9,6 @@ These workflows are used in github actions since running the make targets for so
 | `ci-success.sh` | push | The `ci-success` gate: fails unless every job passed. When precheck skipped them, the job is named `ci-skipped`, so the required check isn't reported. Reads `NEEDS` |
 | `vulncheck.sh` | `make vulncheck` (push, release) | govulncheck for the Linux and Windows builds, with a placeholder for the embedded module package |
 | `lint-chart.sh` | `make lint-chart` (push) | helm lint, required-value and kubeVersion checks, kubeconform on the rendered chart |
+| `release-tag.sh` | merge-release | Tags a merged PR's merge commit `v<VERSION.txt>`; fails if the tag exists. Skipped when the PR title contains `NO_RELEASE`. Reads `SHA`, `GH_REPO`, `GH_TOKEN` |
 | `release-notes.sh <tag> <repo-url>` | release | Markdown list of non-merge commits since the previous `v*.*.*` tag, each linked |
 | `gh-*.ps1` | push, release | Build and test the Windows service and PowerShell module |

@@ -15,7 +15,7 @@ Delete this section when the branch is merged.
   2. The generated `ca.key` and `server.key` inherited read access for all users from the install directory. They are now SYSTEM and Administrators only, like the API key file.
   3. `common.Redact` showed 16 of the 32 hex digits of a UUID API key in the debug log. It now shows only the last 4 characters.
 - **Test setup removed, 2026-12-06.** The service and the chart are uninstalled, and the test namespace is deleted. To test again, install from scratch as described below. The last test image, `fireflycons/hyperv-csi-plugin:0.2.0-dev2`, has the three fixes and is still on Docker Hub, but a rebuild needs a new dev tag.
-- **Next:** open the PR. When pushing code, keep a commit that needs CI on top: `zbuild/workflow/precheck.sh` decides from the latest commit alone, so a `NO_CI` or markdown-only commit on top skips CI for the whole push.
+- **Next:** merge PR #8. Merging releases it as v0.2.0 (`merge-release.yml`), because its title has no `NO_RELEASE`. When pushing code, keep a commit that needs CI on top: `zbuild/workflow/precheck.sh` decides from the latest commit alone, so a `NO_CI` or markdown-only commit on top skips CI for the whole push.
 - **Not done:**
   1. The pull request. The plan is one PR from `fix/review-findings` into `master`, opened with `gh pr create`. The `ci-success` check must pass, and the PR should show it as required. If it doesn't, check the ruleset in `.github/rulesets/master.json`.
   2. Check `zbuild/workflow/release-notes.sh` output against `git log` for one past tag range.
