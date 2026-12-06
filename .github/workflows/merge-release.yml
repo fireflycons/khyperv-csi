@@ -1,8 +1,9 @@
 name: merge-release
 
 # Release every pull request merged to master, as v<VERSION.txt>, unless its
-# title contains NO_RELEASE (any case). Merges that don't release are still
-# covered: release notes list every commit since the previous release tag.
+# title contains NO_RELEASE (any case) or Dependabot opened it. Merges that
+# don't release are still covered: release notes list every commit since the
+# previous release tag.
 on:
   pull_request:
     types:
@@ -14,7 +15,10 @@ permissions: {}
 
 jobs:
   tag:
-    if: ${{ github.event.pull_request.merged && !contains(github.event.pull_request.title, 'NO_RELEASE') }}
+    if: >-
+      ${{ github.event.pull_request.merged
+      && !contains(github.event.pull_request.title, 'NO_RELEASE')
+      && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write  # create the release tag
