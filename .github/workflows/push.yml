@@ -204,9 +204,12 @@ jobs:
 
 
   # The single required status check for merging (see .github/rulesets/master.json).
-  # It passes only when every other job succeeded, or when precheck chose to skip
-  # them (doc-only or NO_CI commits). New jobs must be added to needs.
+  # It passes only when every other job succeeded. When precheck skips the jobs
+  # (a doc-only or NO_CI push; pull requests are never skipped), this job is
+  # named ci-skipped instead, so a skipped run never reports a passing
+  # ci-success. New jobs must be added to needs.
   ci-success:
+    name: ${{ needs.precheck.outputs.skip == 'true' && 'ci-skipped' || 'ci-success' }}
     if: ${{ always() }}
     needs:
       - precheck

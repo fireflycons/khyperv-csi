@@ -3,6 +3,8 @@
 # Input: NEEDS, the JSON from ${{ toJSON(needs) }}.
 # Passes when precheck succeeded and every other job succeeded, or when
 # precheck set skip=true (doc-only or NO_CI) and the other jobs were skipped.
+# In that second case push.yml names the job ci-skipped, not ci-success, so
+# the required check is not satisfied by a run that tested nothing.
 set -euo pipefail
 
 : "${NEEDS:?NEEDS must hold the needs context as JSON}"

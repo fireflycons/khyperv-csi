@@ -5,8 +5,8 @@ These workflows are used in github actions since running the make targets for so
 
 | Script | Used by | Purpose |
 |---|---|---|
-| `precheck.sh` | push | Sets `skip=true` for doc-only or `NO_CI` commits |
-| `ci-success.sh` | push | The `ci-success` gate: fails unless every job passed (or all were skipped by precheck). Reads `NEEDS` |
+| `precheck.sh` | push | Sets `skip=true` for doc-only or `NO_CI` pushes. Never skips a pull request |
+| `ci-success.sh` | push | The `ci-success` gate: fails unless every job passed. When precheck skipped them, the job is named `ci-skipped`, so the required check isn't reported. Reads `NEEDS` |
 | `vulncheck.sh` | `make vulncheck` (push, release) | govulncheck for the Linux and Windows builds, with a placeholder for the embedded module package |
 | `lint-chart.sh` | `make lint-chart` (push) | helm lint, required-value and kubeVersion checks, kubeconform on the rendered chart |
 | `release-notes.sh <tag> <repo-url>` | release | Markdown list of non-merge commits since the previous `v*.*.*` tag, each linked |

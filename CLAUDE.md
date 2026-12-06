@@ -64,7 +64,7 @@ Run everything through the Makefile; `make help` lists the targets.
 
 ## Conventions
 
-- Commit subjects: `(fix): …`, `(feat): …`, `(chore): …`. Add `NO_CI` to skip CI for doc-only changes (see `zbuild/workflow/precheck.sh`).
+- Commit subjects: `(fix): …`, `(feat): …`, `(chore): …`. Add `NO_CI` to skip CI for doc-only changes (see `zbuild/workflow/precheck.sh`). Only the latest commit of a push counts, and pull requests are never skipped.
 - Tests use testify suites (`suite_test.go` in each package).
 - All PowerShell (module, tests, build scripts) must stay **Windows PowerShell 5.1 compatible**, because the service falls back to `powershell.exe` when `pwsh` isn't installed. That means no `??`, `?.`, ternary operator, `&&`/`||`, three-argument `Join-Path` or `-AsHashtable`, and ASCII-only files. PSScriptAnalyzer (`PSUseCompatibleSyntax`) checks this.
 - Pester tests for known, not-yet-fixed bugs are tagged `KnownBug` and skipped. Unskip them in the fixing change.
@@ -72,4 +72,4 @@ Run everything through the Makefile; `make help` lists the targets.
 - The version comes from `VERSION.txt`, read by `zbuild/workflow/gh-funcs.ps1` (a `v*.*.*` tag overrides it). Release builds also stamp it on the chart.
 - Releases come from `v*.*.*` tags (`.github/workflows/release.yml`). They build both binaries, push `fireflycons/hyperv-csi-plugin:<ver>` and package the chart. Release notes list every non-merge commit since the previous tag (`zbuild/workflow/release-notes.sh`).
 - Workflows: pin every action to a commit SHA with its version as a comment (`uses: owner/repo@<sha> # v1.2.3`), using `pinact run`. Every checkout sets `persist-credentials: false`, permissions are read-only unless a job needs more, and `${{ }}` values reach `run:` scripts only through `env:`.
-- Merging to `master` needs a PR and a passing `ci-success` check; admins may bypass. `ci-success` (in `push.yml`, logic in `zbuild/workflow/ci-success.sh`) is the only required check, so add any new job to its `needs`. The ruleset is kept in `.github/rulesets/master.json`. Apply it with `gh api --method POST repos/fireflycons/khyperv-csi/rulesets --input .github/rulesets/master.json`, or update it with `--method PUT repos/fireflycons/khyperv-csi/rulesets/<id>`.
+- Merging to `master` needs a PR and a passing `ci-success` check; admins may bypass. `ci-success` (in `push.yml`, logic in `zbuild/workflow/ci-success.sh`) is the only required check, so add any new job to its `needs`. A run that precheck skipped names that job `ci-skipped`, so it never satisfies the check. The ruleset is kept in `.github/rulesets/master.json`. Apply it with `gh api --method POST repos/fireflycons/khyperv-csi/rulesets --input .github/rulesets/master.json`, or update it with `--method PUT repos/fireflycons/khyperv-csi/rulesets/<id>`.
