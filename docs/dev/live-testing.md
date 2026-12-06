@@ -1,28 +1,17 @@
 # Live testing on the Hyper-V host
 
-How to test the driver end to end on a real Hyper-V server and cluster, plus the status of the `fix/review-findings` branch, which is waiting for these tests. A new working session, on Windows or Linux, should start here.
+How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-## Status of `fix/review-findings` (as of 2026-12-06)
+The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
 
-Delete this section when the branch is merged.
+## Open items
 
-- **What the branch is.** A full code review on 2026-12-02 found 28 issues. Two of them together allowed unauthenticated remote code execution on the Hyper-V host: the API key middleware exempted every path, and PowerShell arguments were double-quoted, so `$(...)` ran. The branch fixes all the findings, then adds development tooling. `git log --reverse master..fix/review-findings` lists the commits; the subjects say what each one fixes.
-- **Done.** Every commit is pushed, and CI was green on every job at `8df9cec` (run 47672680191), the first run with `TestWriteApiKeyFile` and `TestRegisterEventSource`, which need elevation. `make lint-all` and `make vulncheck` pass on Linux.
-- **Done on Windows, 2026-12-05:** `d1210df` bumps the version to 0.2.0 everywhere; `945b276` fixes `make test-powershell` under Windows PowerShell 5.1; `7c40882` skips `TestWriteApiKeyFile` when the process isn't elevated. All local checks passed at `7c40882`: Go tests, golangci-lint v2.15.0 for both builds, Pester (152 passed) and PSScriptAnalyzer under 5.1, hadolint, and trivy on the image.
-- **Live tests passed, 2026-12-06.** Tests 1 to 6 below passed on Hyper-V Server 2019, which has only Windows PowerShell 5.1, so every call went through the 5.1 fallback. Also covered: ext4 as well as xfs, volumes on both workers, a retain class, and the leftovers of an install a year old. A `Released` PV whose disk no longer existed, and its VolumeAttachment still marked attached, were detached and deleted as soon as the new driver started. Test 7 (csi-sanity) was not run.
-- **Bugs the live tests found, fixed in the commit "(fix): Event log, private key ACLs and API key redaction".** All three predate this branch, and all three fixes were checked on the host and cluster after a reinstall:
-  1. The service never wrote to the event log. At startup it registers its event source again; `x/sys/windows/svc/eventlog` fails for an existing source with a plain error, not `ERROR_ALREADY_EXISTS`, so the logger silently dropped its event log hook. It now checks the registry key first.
-  2. The generated `ca.key` and `server.key` inherited read access for all users from the install directory. They are now SYSTEM and Administrators only, like the API key file.
-  3. `common.Redact` showed 16 of the 32 hex digits of a UUID API key in the debug log. It now shows only the last 4 characters.
-- **Test setup removed, 2026-12-06.** The service and the chart are uninstalled, and the test namespace is deleted. To test again, install from scratch as described below. The last test image, `fireflycons/hyperv-csi-plugin:0.2.0-dev2`, has the three fixes and is still on Docker Hub, but a rebuild needs a new dev tag.
-- **Next:** merge PR #8. Its title has `NO_RELEASE`, so merging doesn't release. To release 0.2.0 afterwards, push tag `v0.2.0` on the merge commit, or merge a later PR without `NO_RELEASE`. When pushing code, keep a commit that needs CI on top: `zbuild/workflow/precheck.sh` decides from the latest commit alone, so a `NO_CI` or markdown-only commit on top skips CI for the whole push.
-- **Not done:**
-  1. The pull request. The plan is one PR from `fix/review-findings` into `master`, opened with `gh pr create`. The `ci-success` check must pass, and the PR should show it as required. If it doesn't, check the ruleset in `.github/rulesets/master.json`.
-  2. Check `zbuild/workflow/release-notes.sh` output against `git log` for one past tag range.
-  3. Ask the user: the chart marks `hv-block-storage` as the cluster's default StorageClass (`chart/templates/storage-classes.yaml`). On a cluster with no other default, every PVC without a class gets a Hyper-V disk. Should that be a values option?
-- **Decided, don't revisit:** one branch and one PR; the API key lives in a protected file under ProgramData, with `--api-key` kept as a fallback for existing installs; the readiness probe uses `/health` plus a livenessprobe sidecar; XFS is formatted with the xfsprogs `lts_5.15` profile because the user's nodes run kernel 5.15; no spelling checker (`typos`) in CI.
+1. Check `zbuild/workflow/release-notes.sh` output against `git log` for one past tag range.
+2. Ask the user: the chart marks `hv-block-storage` as the cluster's default StorageClass (`chart/templates/storage-classes.yaml`). On a cluster with no other default, every PVC without a class gets a Hyper-V disk. Should that be a values option?
 
-### How the user likes to work
+**Decided, don't revisit:** the API key lives in a protected file under ProgramData, with `--api-key` kept as a fallback for existing installs; the readiness probe uses `/health` plus a livenessprobe sidecar; XFS is formatted with the xfsprogs `lts_5.15` profile because the user's nodes run kernel 5.15; no spelling checker (`typos`) in CI.
+
+## How the user likes to work
 
 - Finish a change and its local checks, then stop and show it before committing. Commit only when the user says so. Work through a list of steps one step at a time, pausing after each.
 - Push only when the commit needs CI that can't run locally. On Linux, that means anything touching Windows-tagged Go code (`cmd/khypervprovider`, `internal/windows/...`), the PowerShell module or its tests, or the workflows. Otherwise commit locally and let the next push carry it.
