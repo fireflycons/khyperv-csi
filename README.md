@@ -63,19 +63,21 @@ Installation artifacts are as follows
 1. Extract `khypervprovider.exe` to a directory on your Hyper-V server
 1. If you are going to use provided certificates, copy the certificate and key to the same directory.
 1. Open a Windows PowerShell prompt in the directory where you copied the above files.
-1. Run `.\kypervprovider install -h` to see available installation options.
+1. Run `.\khypervprovider install -h` to see available installation options.
 1. Choose an installation method
     1. No SSL
-        1. Execute `.\kypervprovider install`, optionally providing a port number if you don't want the default. API will be served over unsecured HTTP.
+        1. Execute `.\khypervprovider install`, optionally providing a port number if you don't want the default. API will be served over unsecured HTTP.
     1. Self signed certificates
-        1. Execute `.\kypervprovider install --ssl`, optionally providing a port number if you don't want the default.
+        1. Execute `.\khypervprovider install --ssl`, optionally providing a port number if you don't want the default.
         1. The installer generates a CA and a server certificate, with names you can set with `--ca-name` and `--cert-name`. It writes them and their keys to the directory containing `khypervprovider.exe`, which the service reads them from, so keep the files there. The keys are readable only by SYSTEM and Administrators. The cluster needs `ca.crt`.
     1. Provided certificate
-        1. Execute `.\kypervprovider install --cert <path> --key <path>`, specifying the paths to the server cert and key files and optionally providing a port number if you don't want the default.
+        1. Execute `.\khypervprovider install --cert <path> --key <path>`, specifying the paths to the server cert and key files and optionally providing a port number if you don't want the default.
 
 Unless you have specified a directory in which to store VHD files with `--directory`, when the service first starts, it will examine all local disks and pick the one with the most free space on which to store persistent volume disks. It will create a directory `Kubernetes Persistent Volumes` at the root of this disk. Volume provisioning will fail when the free space on the disk where the volume store has been created drops below 5GB. If specifying your own directory, it is advisable to pick one that is not the same directory being used by Hyper-V to store other VHDs, such as those created when you provisioned your cluster.
 
 When the installation completes it will print the API key and the URL of the REST endpoint both of which will be required when installing the in-cluster provisioner.
+
+The installer does not open a firewall port. If Windows Firewall is enabled on the Hyper-V server, allow inbound TCP on the service's port (8080 unless you chose another) from your cluster nodes, for example `New-NetFirewallRule -DisplayName khypervprovider -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress <node subnet> -Action Allow`.
 
 The API key is stored in `%ProgramData%\khypervprovider\apikey`, readable only by SYSTEM and Administrators. If you lose the key, an administrator can read it from there. `khypervprovider remove` deletes the file.
 
