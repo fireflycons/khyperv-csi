@@ -77,11 +77,17 @@ func (d *Driver) CreateVolume(ctx context.Context, req *csi.CreateVolumeRequest)
 		return nil, status.Errorf(codes.OutOfRange, "invalid capacity range: %v", err)
 	}
 
+	options, err := parseVolumeParameters(req.Parameters)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid StorageClass parameters: %v", err)
+	}
+
 	volumeName := req.Name
 
 	log := d.log.WithFields(logrus.Fields{
 		"volume_name":         volumeName,
 		"storage_size":        common.FormatBytes(size),
+		"volume_options":      options,
 		"method":              "create_volume",
 		"volume_capabilities": req.VolumeCapabilities,
 	})
@@ -92,7 +98,7 @@ func (d *Driver) CreateVolume(ctx context.Context, req *csi.CreateVolumeRequest)
 	// If it already exists and is a different size, it will return an error.
 	// Else it will attempt to create the volume and return the status
 
-	vol, err := d.hypervClient.CreateVolume(ctx, volumeName, size)
+	vol, err := d.hypervClient.CreateVolume(ctx, volumeName, size, options)
 
 	if err != nil {
 		return nil, processErrorReturn(err, log, "create volume")

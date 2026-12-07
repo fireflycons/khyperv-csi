@@ -34,6 +34,50 @@ Describe 'New-PVDisk' {
         Should -Invoke -ModuleName khyperv-csi New-VHD -Times 1 -Exactly -ParameterFilter { $Dynamic }
     }
 
+    It 'passes the given options to New-VHD' {
+        $result = New-PVDisk -Name 'pvc-1' -PVStore $store -Size 1GB -VHDType '.vhdx' `
+            -BlockSizeBytes 1MB -LogicalSectorSizeBytes 4096 -PhysicalSectorSizeBytes 4096 | ConvertFrom-Json
+
+        Should -Invoke -ModuleName khyperv-csi New-VHD -Times 1 -Exactly -ParameterFilter {
+            $Dynamic -and $BlockSizeBytes -eq 1MB -and $LogicalSectorSizeBytes -eq 4096 -and $PhysicalSectorSizeBytes -eq 4096
+        }
+        $result.BlockSize | Should -Be 1MB
+        $result.LogicalSectorSize | Should -Be 4096
+        $result.PhysicalSectorSize | Should -Be 4096
+    }
+
+    It 'leaves options that are not given to Hyper-V' {
+        New-PVDisk -Name 'pvc-1' -PVStore $store -Size 1GB -VHDType '.vhdx' -LogicalSectorSizeBytes 4096 | Out-Null
+
+        Should -Invoke -ModuleName khyperv-csi New-VHD -Times 1 -Exactly -ParameterFilter {
+            $LogicalSectorSizeBytes -eq 4096 -and
+            -not $PesterBoundParameters.ContainsKey('BlockSizeBytes') -and
+            -not $PesterBoundParameters.ContainsKey('PhysicalSectorSizeBytes')
+        }
+    }
+
+    It 'rejects an unsupported sector size' {
+        { New-PVDisk -Name 'pvc-1' -PVStore $store -Size 1GB -VHDType '.vhdx' -LogicalSectorSizeBytes 1024 } |
+            Should -Throw
+    }
+
+    It 'returns the existing disk when called again with the same options' {
+        $id = [guid]::NewGuid().ToString().ToUpperInvariant()
+        FakeHyperV\Add-FakeVhd -Path (New-TestDiskPath -Store $store -Name 'pvc-1' -Id $id) -Size 1GB -DiskIdentifier $id -LogicalSectorSize 4096 | Out-Null
+
+        $result = New-PVDisk -Name 'pvc-1' -PVStore $store -Size 1GB -VHDType '.vhdx' -LogicalSectorSizeBytes 4096 | ConvertFrom-Json
+
+        $result.DiskIdentifier | Should -Be $id
+        Should -Invoke -ModuleName khyperv-csi New-VHD -Times 0 -Exactly
+    }
+
+    It 'throws ALREADY_EXISTS when a disk with the same name has different options' {
+        Add-TestDisk -Store $store -Name 'pvc-1' -Size 1GB | Out-Null
+
+        { New-PVDisk -Name 'pvc-1' -PVStore $store -Size 1GB -VHDType '.vhdx' -LogicalSectorSizeBytes 4096 } |
+            Should -Throw -ExpectedMessage 'ALREADY_EXISTS :*'
+    }
+
     It 'raises a size below the minimum to the minimum' {
         $result = New-PVDisk -Name 'pvc-1' -PVStore $store -Size 1MB -VHDType '.vhdx' | ConvertFrom-Json
 

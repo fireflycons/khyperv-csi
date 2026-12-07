@@ -38,6 +38,9 @@ func RegisterRoutes(router gin.IRoutes, s ControllerServer) {
 // @Param			X-Api-Key	header	string	true	"API Key"
 // @Param			size		path	int		true	"Volume size"
 // @Param			name		path	string	true	"Volume name"
+// @Param			blockSize			query	int		false	"Block size in bytes: a power of two from 1MiB to 256MiB"
+// @Param			logicalSectorSize	query	int		false	"Logical sector size in bytes: 512 or 4096"
+// @Param			physicalSectorSize	query	int		false	"Physical sector size in bytes: 512 or 4096"
 // @Schemes		http
 // @Description	Create a new VHD
 // @Tags			Disks
@@ -76,7 +79,14 @@ func (s *controllerServer) HandleCreateVolume(ctx *gin.Context) {
 		return
 	}
 
-	resp, err := s.CreateVolume(name, sizeBytes)
+	options, err := rest.VolumeOptionsFromQuery(ctx.Request.URL.Query())
+
+	if err != nil {
+		abortArgumentError(ctx, err)
+		return
+	}
+
+	resp, err := s.CreateVolume(name, sizeBytes, options)
 	processResponse(ctx, resp, http.StatusCreated, err)
 }
 

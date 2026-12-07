@@ -57,16 +57,23 @@ function Add-FakeVhd {
         [string]$DiskIdentifier = ([guid]::NewGuid().ToString().ToUpperInvariant()),
         [ValidateSet('Dynamic', 'Fixed')]
         [string]$VhdType = 'Dynamic',
+        # Hyper-V's defaults for a dynamic VHDX
+        [long]$BlockSize = 32MB,
+        [long]$LogicalSectorSize = 512,
+        [long]$PhysicalSectorSize = 4096,
         [switch]$NoFile
     )
 
     $vhd = [PSCustomObject]@{
-        Path           = $Path
-        Size           = $Size
-        FileSize       = $FileSize
-        DiskIdentifier = $DiskIdentifier
-        VhdType        = $VhdType
-        Attached       = $false
+        Path               = $Path
+        Size               = $Size
+        FileSize           = $FileSize
+        DiskIdentifier     = $DiskIdentifier
+        VhdType            = $VhdType
+        BlockSize          = $BlockSize
+        LogicalSectorSize  = $LogicalSectorSize
+        PhysicalSectorSize = $PhysicalSectorSize
+        Attached           = $false
     }
 
     if ($NoFile) {
@@ -91,10 +98,13 @@ function New-FakeVhd {
     param (
         [Parameter(Mandatory = $true)]
         [string]$Path,
-        [long]$Size
+        [long]$Size,
+        [long]$BlockSizeBytes = 32MB,
+        [long]$LogicalSectorSizeBytes = 512,
+        [long]$PhysicalSectorSizeBytes = 4096
     )
 
-    Add-FakeVhd -Path $Path -Size $Size
+    Add-FakeVhd -Path $Path -Size $Size -BlockSize $BlockSizeBytes -LogicalSectorSize $LogicalSectorSizeBytes -PhysicalSectorSize $PhysicalSectorSizeBytes
 }
 
 function Get-FakeVhd {

@@ -27,6 +27,9 @@ type fakeClient struct {
 	nodes           map[int]string
 	createVolumeErr *rest.Error
 	listVolumesErr  *rest.Error
+
+	// The options of the last CreateVolume call
+	createVolumeOptions rest.VolumeOptions
 }
 
 var _ hyperv.Client = (*fakeClient)(nil)
@@ -78,7 +81,9 @@ func (f *fakeClient) ListVolumes(_ context.Context, maxEntries int, nextToken st
 	}, nil
 }
 
-func (f *fakeClient) CreateVolume(_ context.Context, name string, sizeBytes int64) (*rest.GetVolumeResponse, error) {
+func (f *fakeClient) CreateVolume(_ context.Context, name string, sizeBytes int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error) {
+
+	f.createVolumeOptions = options
 
 	if f.createVolumeErr != nil {
 		return nil, f.createVolumeErr

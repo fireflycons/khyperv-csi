@@ -19,6 +19,15 @@ function New-Disk {
 
         .PARAMETER VHDType
             Type of VHD
+
+        .PARAMETER BlockSizeBytes
+            Block size of the dynamic disk. Hyper-V's default if not given.
+
+        .PARAMETER LogicalSectorSizeBytes
+            Logical sector size, 512 or 4096. Hyper-V's default if not given.
+
+        .PARAMETER PhysicalSectorSizeBytes
+            Physical sector size, 512 or 4096. Hyper-V's default if not given.
     #>
     param (
         [Parameter(Mandatory = $true)]
@@ -32,8 +41,30 @@ function New-Disk {
 
         [Parameter(Mandatory = $true)]
         [ValidateSet('.vhdx', '.vhd')]
-        [string]$VHDType
+        [string]$VHDType,
+
+        [System.Int64]$BlockSizeBytes,
+
+        [ValidateSet(512, 4096)]
+        [System.Int64]$LogicalSectorSizeBytes,
+
+        [ValidateSet(512, 4096)]
+        [System.Int64]$PhysicalSectorSizeBytes
     )
+
+    # New-VHD parameters for the options that were given, with the disk
+    # property each one sets
+    $options = @{}
+    $optionProperties = @{
+        BlockSizeBytes          = 'BlockSize'
+        LogicalSectorSizeBytes  = 'LogicalSectorSize'
+        PhysicalSectorSizeBytes = 'PhysicalSectorSize'
+    }
+    foreach ($option in $optionProperties.Keys) {
+        if ($PSBoundParameters.ContainsKey($option)) {
+            $options[$option] = $PSBoundParameters[$option]
+        }
+    }
 
     try {
         $PVStore = (Resolve-Path -Path $PVStore).Path
@@ -49,7 +80,14 @@ function New-Disk {
     if ($existingDisk) {
         $vhd = Get-VHD -Path $existingDisk.FullName
 
-        if ($vhd.Size -eq $Size) {
+        $sameOptions = $true
+        foreach ($option in $options.Keys) {
+            if ($vhd.($optionProperties[$option]) -ne $options[$option]) {
+                $sameOptions = $false
+            }
+        }
+
+        if ($vhd.Size -eq $Size -and $sameOptions) {
             # Idempotency
             $vhd | ConvertTo-Json -Compress
             return
@@ -74,7 +112,7 @@ function New-Disk {
     $tempPath = Join-Path -Path $PVStore -ChildPath ($tempName + $VHDType)
 
     try {
-        $disk = New-VHD -Path $tempPath -Dynamic -SizeBytes $Size
+        $disk = New-VHD -Path $tempPath -Dynamic -SizeBytes $Size @options
 
         # Rename the file to have the requested name and disk identifier as the filename
         # for faster lookup

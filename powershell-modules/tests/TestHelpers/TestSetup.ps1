@@ -112,7 +112,13 @@ function Register-FakeHyperVMocks {
     }
 
     Mock -ModuleName khyperv-csi New-VHD {
-        FakeHyperV\New-FakeVhd -Path $Path[0] -Size $SizeBytes
+        $fakeParams = @{ Path = $Path[0]; Size = $SizeBytes }
+        foreach ($name in 'BlockSizeBytes', 'LogicalSectorSizeBytes', 'PhysicalSectorSizeBytes') {
+            if ($PesterBoundParameters.ContainsKey($name)) {
+                $fakeParams[$name] = $PesterBoundParameters[$name]
+            }
+        }
+        FakeHyperV\New-FakeVhd @fakeParams
     }
 
     Mock -ModuleName khyperv-csi Resize-VHD {

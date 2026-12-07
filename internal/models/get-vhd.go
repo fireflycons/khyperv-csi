@@ -13,6 +13,15 @@ type GetVHDResponse struct {
 	// UUID identifier of the disk
 	DiskIdentifier string `json:"DiskIdentifier"`
 
+	// Block size of a dynamic disk, in bytes
+	BlockSize int64 `json:"BlockSize,omitempty"`
+
+	// Logical sector size, in bytes
+	LogicalSectorSize int64 `json:"LogicalSectorSize,omitempty"`
+
+	// Physical sector size, in bytes
+	PhysicalSectorSize int64 `json:"PhysicalSectorSize,omitempty"`
+
 	// UUID of the host to which the disk is attached, if it is attached.
 	Host *string `json:"Host,omitempty"`
 }

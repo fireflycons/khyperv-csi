@@ -253,6 +253,7 @@ func (s *VHDTestSuite) MustNewDisk(name string, size int64) {
 		name,
 		s.pvStore,
 		size,
+		rest.VolumeOptions{},
 	)
 	s.Require().NoError(err)
 	fmt.Printf("Created disk %s\n", name)
