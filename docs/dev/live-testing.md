@@ -6,7 +6,7 @@ The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only W
 
 ## Open items
 
-1. Ask the user: the chart marks `hv-block-storage` as the cluster's default StorageClass (`chart/templates/storage-classes.yaml`). On a cluster with no other default, every PVC without a class gets a Hyper-V disk. Should that be a values option?
+None.
 
 **Decided, don't revisit:** the API key lives in a protected file under ProgramData, with `--api-key` kept as a fallback for existing installs; the readiness probe uses `/health` plus a livenessprobe sidecar; XFS is formatted with the xfsprogs `lts_5.15` profile because the user's nodes run kernel 5.15; no spelling checker (`typos`) in CI.
 
@@ -85,7 +85,7 @@ helm upgrade hyperv ./chart --install --create-namespace --namespace hyperv-csi-
 
 On Windows, give `--set-file` a path with forward slashes: Helm reads backslashes as escapes.
 
-The chart creates the StorageClasses `hv-block-storage`, `hv-block-storage-retain`, `hv-block-storage-xfs` and `hv-block-storage-xfs-retain`. It marks `hv-block-storage` as the cluster's default. They use `WaitForFirstConsumer` binding, so a PVC stays `Pending` until a pod uses it. When upgrading a release from before that change, delete the four StorageClasses first (see Installation in the README).
+The chart creates the StorageClasses `hv-block-storage`, `hv-block-storage-retain`, `hv-block-storage-xfs` and `hv-block-storage-xfs-retain`. It marks `hv-block-storage` as the cluster's default, unless `defaultStorageClass` is `false`. They use `WaitForFirstConsumer` binding, so a PVC stays `Pending` until a pod uses it. When upgrading a release from before that change, delete the four StorageClasses first (see Installation in the README).
 
 The chart adds the snapshotter sidecar and the VolumeSnapshotClass `hv-snapshot` only if the cluster serves `snapshot.storage.k8s.io/v1` when the chart is installed. Install the external-snapshotter CRDs and snapshot-controller first (see Snapshots, Restore and Clone in the README), or run `helm upgrade` again after installing them. Check with `kubectl get volumesnapshotclass hv-snapshot`, and that the controller pod has a `csi-snapshotter` container.
 

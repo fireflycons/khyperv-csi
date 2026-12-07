@@ -21,8 +21,10 @@ metadata:
   name: hv-block-storage
   labels:
     {{- include "chart.labels" . | nindent 4 }}
+{{- if .Values.defaultStorageClass }}
   annotations:
     storageclass.kubernetes.io/is-default-class: "true"
+{{- end }}
 provisioner: {{ .Values.driverName }}
 allowVolumeExpansion: true
 # Provision when a pod is scheduled, so the scheduler can check capacity first

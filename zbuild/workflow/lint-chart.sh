@@ -46,6 +46,22 @@ expect_fail "controller.serviceUrl must be provided" --set controller.apiKey=x
 below_min=$(awk -F. '{ printf "%d.%d.0", $1, $2 - 1 }' <<< "$K8S_MIN_VERSION")
 expect_fail "incompatible with Kubernetes" "${required[@]}" --kube-version "$below_min"
 
+echo "== default StorageClass"
+# Only hv-block-storage is the default, and only while defaultStorageClass is true.
+for default in true false; do
+    count=$(helm template "${required[@]}" --set "defaultStorageClass=$default" "$chart" |
+        grep -c 'storageclass.kubernetes.io/is-default-class: "true"' || true)
+    expected=0
+    if [[ "$default" == true ]]; then
+        expected=1
+    fi
+    if [[ "$count" != "$expected" ]]; then
+        echo "FAIL: defaultStorageClass=$default marked $count StorageClasses as default, expected $expected" >&2
+        exit 1
+    fi
+    echo "ok: defaultStorageClass=$default marks $count StorageClass as default"
+done
+
 snapshot_api=snapshot.storage.k8s.io/v1
 # Schemas of CRDs, such as the VolumeSnapshotClass, which the Kubernetes
 # schemas don't include
