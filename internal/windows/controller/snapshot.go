@@ -12,9 +12,10 @@
 //	.copying\snapshots\<name>;<id>.vhdx   snapshots being copied
 //	.copying\shadows\<shadow id>          markers for shadow copies in use
 //
-// The copy in progress carries the snapshot's name and ID, so a CreateSnapshot
-// retried after a restart finds it and keeps the ID that csi-snapshotter has
-// already stored.
+// A snapshot's ID is derived from its name (snapshotID), because
+// csi-snapshotter stores the ID from the first CreateSnapshot call. A call
+// retried after a failed copy, or after a restart, starts the copy again under
+// the same ID.
 
 package controller
 
@@ -172,14 +173,7 @@ func (s *controllerServer) CreateSnapshot(name, sourceVolumeID string) (*rest.Ge
 		return nil, s.processError(err, log, messages.CONTROLLER_CREATE_SNAPSHOT_FAILED)
 	}
 
-	// A copy left by an earlier run keeps its ID
-	id := ""
-
-	if leftover := findCopyFiles(s.copyingSnapshots(), name, ""); len(leftover) > 0 {
-		id = leftover[0].id
-	} else {
-		id = uuid.NewString()
-	}
+	id := snapshotID(name)
 
 	job := &snapshotJob{
 		id:             id,
@@ -211,6 +205,16 @@ func (s *controllerServer) CreateSnapshot(name, sourceVolumeID string) (*rest.Ge
 	log.WithField("snapshot_id", id).Info(messages.CONTROLLER_SNAPSHOT_STARTED)
 
 	return job.response(false), nil
+}
+
+// snapshotIDNamespace is the namespace of the name-based UUIDs of snapshots.
+var snapshotIDNamespace = uuid.MustParse("6f1d0c0e-5a8b-4c55-9a0e-2b7f3c9d4e81")
+
+// snapshotID returns the ID of the snapshot with the given name. It is always
+// the same for a name, as CSI requires the same name to mean the same
+// snapshot.
+func snapshotID(name string) string {
+	return uuid.NewSHA1(snapshotIDNamespace, []byte(name)).String()
 }
 
 // DeleteSnapshot stops the snapshot's copy if one is running, and deletes its
@@ -359,6 +363,45 @@ func (s *controllerServer) startCopy(id, sourcePath, tmp string, throughShadow b
 	}
 
 	return nil
+}
+
+// removeLeftoverCopies deletes the partial copies of snapshots and volumes
+// that an earlier run of the service left. They can't be resumed: a retried
+// call starts its copy again, and a call that is never retried would leave its
+// copy for good. Call it only when no copy is running.
+func (s *controllerServer) removeLeftoverCopies() {
+
+	var removed []string
+
+	for _, dir := range []string{s.copyingSnapshots(), s.copyingVolumes()} {
+
+		entries, err := os.ReadDir(dir)
+
+		if err != nil {
+			// Most likely, no copy has ever been made
+			continue
+		}
+
+		for _, e := range entries {
+
+			if e.IsDir() {
+				continue
+			}
+
+			path := filepath.Join(dir, e.Name())
+
+			if err := os.Remove(path); err != nil {
+				s.log.WithError(err).WithField("path", path).Warn(messages.CONTROLLER_LEFTOVER_COPY_FAILED)
+				continue
+			}
+
+			removed = append(removed, path)
+		}
+	}
+
+	if len(removed) > 0 {
+		s.log.WithField("paths", removed).Info(messages.CONTROLLER_LEFTOVER_COPIES)
+	}
 }
 
 func openFile(path string) (io.ReadCloser, error) {

@@ -271,19 +271,40 @@ func (s *ControllerTestSuite) TestCreateSnapshotWithoutSpace() {
 	s.requireCode(codes.ResourceExhausted, err)
 }
 
-func (s *ControllerTestSuite) TestCreateSnapshotKeepsTheIDOfALeftoverCopy() {
+// TestCreateSnapshotKeepsItsIDAfterAFailedCopy: csi-snapshotter keeps the ID
+// from the first call, so the copy started again must have the same ID. So
+// must one started after a restart, which forgets the jobs.
+func (s *ControllerTestSuite) TestCreateSnapshotKeepsItsIDAfterAFailedCopy() {
 
 	disk := s.snapshotSetup()
-	leftoverID := uuid.NewString()
-	s.Require().NoError(os.MkdirAll(s.server.copyingSnapshots(), dirMode))
-	s.Require().NoError(os.WriteFile(filepath.Join(s.server.copyingSnapshots(), snapName+";"+leftoverID+".vhdx"), []byte("partial"), 0o600))
+	s.server.openFile = func(string) (io.ReadCloser, error) {
+		return nil, errors.New("read failed")
+	}
 	s.expectNewCopy(disk)
 
-	resp, err := s.server.CreateSnapshot(snapName, snapSourceID)
+	first, err := s.server.CreateSnapshot(snapName, snapSourceID)
+	s.Require().NoError(err)
+	s.waitForCopy(first.ID, filecopy.Failed)
+
+	_, err = s.server.CreateSnapshot(snapName, snapSourceID)
+	s.requireCode(codes.Internal, err)
+
+	s.server.openFile = openFile
+	s.expectNewCopy(disk)
+
+	again, err := s.server.CreateSnapshot(snapName, snapSourceID)
 
 	s.Require().NoError(err)
-	s.Require().Equal(leftoverID, resp.ID)
-	s.waitForCopy(resp.ID, filecopy.Done)
+	s.Require().Equal(first.ID, again.ID)
+	s.waitForCopy(again.ID, filecopy.Done)
+}
+
+func (s *ControllerTestSuite) TestSnapshotIDDependsOnlyOnTheName() {
+	id := snapshotID("snap-1")
+
+	s.Require().Equal(id, snapshotID("snap-1"))
+	s.Require().NotEqual(id, snapshotID("snap-2"))
+	s.Require().NoError(uuid.Validate(id))
 }
 
 func (s *ControllerTestSuite) TestDeleteSnapshotStopsItsCopy() {

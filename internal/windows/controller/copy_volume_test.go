@@ -17,6 +17,7 @@ import (
 	"github.com/fireflycons/hypervcsi/internal/filecopy"
 	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
+	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 )
 
 const (
@@ -228,4 +229,49 @@ func (s *ControllerTestSuite) TestCreateVolumeRemovesLeftoverCopies() {
 	s.requireCode(codes.Aborted, err)
 	s.Require().NoFileExists(leftover)
 	s.Require().FileExists(other)
+}
+
+func (s *ControllerTestSuite) TestRemoveLeftoverCopies() {
+
+	s.server.PVStore = s.T().TempDir()
+
+	partials := []string{
+		filepath.Join(s.server.copyingSnapshots(), copyFileName(snapName, uuid.NewString())),
+		filepath.Join(s.server.copyingVolumes(), copyFileName(copyName, uuid.NewString())),
+	}
+
+	for _, p := range partials {
+		s.Require().NoError(os.MkdirAll(filepath.Dir(p), dirMode))
+		s.Require().NoError(os.WriteFile(p, []byte("partial"), 0o600))
+	}
+
+	// Not copies: left alone
+	volume := filepath.Join(s.server.PVStore, copyFileName("pvc-1", snapSourceID))
+	snapshot := filepath.Join(s.server.snapshotStore(), copyFileName(snapName, copySnapshot))
+	marker := filepath.Join(s.server.shadowMarkers(), snapShadowID)
+
+	for _, p := range []string{volume, snapshot, marker} {
+		s.Require().NoError(os.MkdirAll(filepath.Dir(p), dirMode))
+		s.Require().NoError(os.WriteFile(p, nil, 0o600))
+	}
+
+	s.server.removeLeftoverCopies()
+
+	for _, p := range partials {
+		s.Require().NoFileExists(p)
+	}
+
+	s.Require().FileExists(volume)
+	s.Require().FileExists(snapshot)
+	s.Require().FileExists(marker, "shadow markers are for Remove-PVOrphanShadows")
+	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_LEFTOVER_COPIES))
+}
+
+func (s *ControllerTestSuite) TestRemoveLeftoverCopiesWithNoCopyingFolder() {
+
+	s.server.PVStore = s.T().TempDir()
+
+	s.server.removeLeftoverCopies()
+
+	s.Require().False(s.logBuffer.ContainsMessage(messages.CONTROLLER_LEFTOVER_COPIES))
 }

@@ -140,7 +140,10 @@ func NewController(logger *logrus.Logger, pvstore string) (*controllerServer, er
 		volumeJobs:   map[string]string{},
 	}
 
-	// No copy can be running yet, so every marked shadow is left over.
+	// No copy can be running yet, so every partial copy and marked shadow is
+	// left over.
+	s.removeLeftoverCopies()
+
 	if removed, err := vhd.RemoveOrphanShadows(shadowRunner, s.shadowMarkers()); err != nil {
 		logger.WithError(err).Warn(messages.CONTROLLER_ORPHAN_SHADOWS_FAILED)
 	} else if len(removed) > 0 {

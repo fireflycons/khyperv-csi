@@ -26,6 +26,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
@@ -499,6 +500,22 @@ func processErrorReturn(err error, log *logrus.Entry, action string) error {
 	if errors.As(err, &restErr) {
 		log.WithError(err).Errorf("%s failed", action)
 		return status.Errorf(restErr.Code, "%s failed: %s", action, restErr.Message)
+	}
+
+	// The service wasn't reached, or didn't answer in time. These codes are
+	// not final for the sidecars, so they call again, even after the object
+	// is deleted: external-provisioner then deletes a volume that a
+	// background copy finishes.
+	var urlErr *url.Error
+
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		log.WithError(err).Errorf("%s timed out", action)
+		return status.Errorf(codes.DeadlineExceeded, "%s failed: %v", action, err)
+
+	case errors.As(err, &urlErr):
+		log.WithError(err).Errorf("%s failed: service unavailable", action)
+		return status.Errorf(codes.Unavailable, "%s failed: %v", action, err)
 	}
 
 	log.WithError(err).Errorf("%s failed with unknown error", action)

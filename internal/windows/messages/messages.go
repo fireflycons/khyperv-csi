@@ -73,4 +73,6 @@ const (
 	CONTROLLER_SHADOW_REMOVE_FAILED  = "unable to remove shadow copy"
 	CONTROLLER_ORPHAN_SHADOWS_FAILED = "unable to remove shadow copies left by an earlier run"
 	CONTROLLER_ORPHAN_SHADOWS        = "removed shadow copies left by an earlier run"
+	CONTROLLER_LEFTOVER_COPIES       = "removed copies left incomplete by an earlier run"
+	CONTROLLER_LEFTOVER_COPY_FAILED  = "unable to remove a copy left incomplete by an earlier run"
 )

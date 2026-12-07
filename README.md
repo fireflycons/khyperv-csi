@@ -182,7 +182,7 @@ spec:
     persistentVolumeClaimName: data
 ```
 
-* Snapshots are **crash-consistent**. The disk is copied from a VSS shadow copy of the host's volume, which captures it at one moment, as if the VM had lost power. The filesystem in the VM isn't frozen, and applications aren't asked to flush their writes. Stop or quiesce applications such as databases first if you need more than that.
+* Snapshots are **crash-consistent**. The disk is copied from a VSS shadow copy of the host's volume, which captures it at one moment, as if the VM had lost power: data that the VM had not yet written to disk, such as writes an application hasn't synced, is missing. The filesystem in the VM isn't frozen, and applications aren't asked to flush their writes. Stop or quiesce applications such as databases first if you need more than that.
 * The copy runs in the background. The VolumeSnapshot reports `readyToUse: false` until it is done, which takes as long as copying the VHDX file on the host.
 * The service makes one copy at a time. Other snapshots, restores and clones wait their turn, while all the other volume operations carry on as usual.
 * A snapshot takes as much space as its VHDX file, and there must be room for it in the PV store as for a new volume.
@@ -212,3 +212,4 @@ To clone a volume instead, use `dataSource: {kind: PersistentVolumeClaim, name: 
 * The requested size must be at least the source's size. If it is larger, the disk is grown, and the filesystem is grown when the volume is first mounted.
 * A copy keeps the source's block and sector sizes. StorageClass parameters are ignored for a volume with a source.
 * A clone is crash-consistent, as a snapshot is.
+* Don't delete a VolumeSnapshot while a PVC is being restored from it. Kubernetes keeps the snapshot until the PVC is provisioned, but external-provisioner won't finish provisioning from a snapshot that is being deleted, so the PVC stays `Pending`. If you then delete the PVC, the restored VHDX is left in the PV store, named after the PVC (`pvc-<uid>;<id>.vhdx`), and you must delete it by hand. The snapshot itself goes at snapshot-controller's next resync, which can take 15 minutes.
