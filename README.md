@@ -39,7 +39,8 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 
 * `ReadWriteOnce` and `ReadWriteOncePod`. A volume is a VHDX attached to one VM, so only pods on one node can use it at a time.
 * `ReadOnlyMany` and `ReadWriteMany` are not supported.
-* A volume can be mounted read-only, with `readOnly: true` on the pod's `persistentVolumeClaim` volume, or `spec.csi.readOnly: true` on the PV. Hyper-V can't attach a VHDX read-only, so the disk is still attached to the VM read-write, and only the mount is read-only: root on the node could still write to the device.
+* A pod can mount a volume read-only, with `readOnly: true` on its `persistentVolumeClaim` volume. Hyper-V can't attach a VHDX read-only, so the disk is still attached to the VM read-write, and only the mount is read-only: root on the node could still write to the device.
+* `spec.csi.readOnly: true` on a PV has no effect: Kubernetes (tested on 1.35) doesn't pass it to the driver, and the volume is mounted read-write.
 
 ## Security
 
