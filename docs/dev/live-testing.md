@@ -6,8 +6,7 @@ The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only W
 
 ## Open items
 
-1. Check `zbuild/workflow/release-notes.sh` output against `git log` for one past tag range.
-2. Ask the user: the chart marks `hv-block-storage` as the cluster's default StorageClass (`chart/templates/storage-classes.yaml`). On a cluster with no other default, every PVC without a class gets a Hyper-V disk. Should that be a values option?
+1. Ask the user: the chart marks `hv-block-storage` as the cluster's default StorageClass (`chart/templates/storage-classes.yaml`). On a cluster with no other default, every PVC without a class gets a Hyper-V disk. Should that be a values option?
 
 **Decided, don't revisit:** the API key lives in a protected file under ProgramData, with `--api-key` kept as a fallback for existing installs; the readiness probe uses `/health` plus a livenessprobe sidecar; XFS is formatted with the xfsprogs `lts_5.15` profile because the user's nodes run kernel 5.15; no spelling checker (`typos`) in CI.
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Write release notes in Markdown to stdout: every non-merge commit since the
-# previous release tag, each linked to its commit.
+# previous release tag, each linked to its commit. The NO_CI and NO_RELEASE
+# markers (any case, - or _) are removed from the subjects.
 #
 # Usage: release-notes.sh <tag> <repo-url>
 #   tag       the release being made, e.g. v1.2.0 (any commit-ish works)
@@ -24,4 +25,6 @@ else
 fi
 
 echo
-git log --no-merges --pretty="format:- %s ([%h](${url}/commit/%H))%n" "$range" | sed '/^$/d'
+git log --no-merges --pretty="format:- %s ([%h](${url}/commit/%H))%n" "$range" |
+    sed -E -e '/^$/d' \
+        -e 's/[[:space:]]+[Nn][Oo][_-]([Cc][Ii]|[Rr][Ee][Ll][Ee][Aa][Ss][Ee])([^[:alnum:]_]|$)/\2/g'
