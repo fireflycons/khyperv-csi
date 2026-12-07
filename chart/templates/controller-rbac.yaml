@@ -140,7 +140,7 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 
 ---
-{{- if .Values.controller.supportsSnapshot }}
+{{- if include "chart.snapshots" . }}
 
 # Snapshotter sidecar
 

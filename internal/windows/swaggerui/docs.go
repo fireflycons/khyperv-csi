@@ -208,6 +208,210 @@ const docTemplate = `{
                 }
             }
         },
+        "/snapshot/{id}": {
+            "delete": {
+                "description": "Deletes a snapshot, stopping its copy if it is running",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Snapshots"
+                ],
+                "summary": "Delete a snapshot",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "API Key",
+                        "name": "X-Api-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Snapshot ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Invalid arguments",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/snapshot/{name}/volume/{volid}": {
+            "post": {
+                "description": "Starts a snapshot of a volume, or reports on the snapshot with that name. The copy runs in the background: readyToUse is false until it is done.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Snapshots"
+                ],
+                "summary": "Create a snapshot",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "API Key",
+                        "name": "X-Api-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Snapshot name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Source volume ID",
+                        "name": "volid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/rest.GetSnapshotResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid arguments",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Source volume not found",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "409": {
+                        "description": "Snapshot exists with a different source volume",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/snapshots": {
+            "get": {
+                "description": "Lists snapshots, finished and being copied, sorted by ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Snapshots"
+                ],
+                "summary": "List snapshots",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "API Key",
+                        "name": "X-Api-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Maximum entries to return",
+                        "name": "maxentries",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Next token for pagination",
+                        "name": "nexttoken",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only snapshots of this volume",
+                        "name": "sourcevolumeid",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only the snapshot with this ID",
+                        "name": "snapshotid",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/rest.ListSnapshotsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid arguments",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid token (code ABORTED), or other errors",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    }
+                }
+            }
+        },
         "/vm": {
             "get": {
                 "description": "Gets a VM by node ID",
@@ -498,7 +702,7 @@ const docTemplate = `{
         },
         "/volume/{name}/size/{size}": {
             "post": {
-                "description": "Create a new VHD",
+                "description": "Create a new VHD. A volume with a source is copied in the background: until the copy is done, the call returns code ABORTED, and is to be made again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -548,6 +752,18 @@ const docTemplate = `{
                         "description": "Physical sector size in bytes: 512 or 4096",
                         "name": "physicalSectorSize",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Restore this snapshot into the volume. Not with sourceVolumeId or the options.",
+                        "name": "sourceSnapshotId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Clone this volume. Not with sourceSnapshotId or the options.",
+                        "name": "sourceVolumeId",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -569,6 +785,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/rest.Error"
                         }
                     },
+                    "404": {
+                        "description": "Source not found",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
                     "409": {
                         "description": "Conflict",
                         "schema": {
@@ -576,7 +798,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Copy in progress (code ABORTED), or other errors",
                         "schema": {
                             "$ref": "#/definitions/rest.Error"
                         }
@@ -659,6 +881,10 @@ const docTemplate = `{
                     "description": "UUID identifier of the disk",
                     "type": "string"
                 },
+                "FileSize": {
+                    "description": "Size in bytes of the disk file, which is less than Size for a dynamic disk",
+                    "type": "integer"
+                },
                 "Host": {
                     "description": "UUID of the host to which the disk is attached, if it is attached.",
                     "type": "string"
@@ -722,6 +948,35 @@ const docTemplate = `{
                 }
             }
         },
+        "rest.GetSnapshotResponse": {
+            "type": "object",
+            "properties": {
+                "creationTime": {
+                    "description": "When the snapshot was taken",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The snapshot ID",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The name of the snapshot",
+                    "type": "string"
+                },
+                "readyToUse": {
+                    "description": "False while the snapshot is being copied",
+                    "type": "boolean"
+                },
+                "size": {
+                    "description": "Size in bytes of the source volume",
+                    "type": "integer"
+                },
+                "sourceVolumeId": {
+                    "description": "The ID of the volume the snapshot was taken of",
+                    "type": "string"
+                }
+            }
+        },
         "rest.GetVMResponse": {
             "type": "object",
             "properties": {
@@ -762,6 +1017,22 @@ const docTemplate = `{
                 "status": {
                     "description": "Status indicates the health status of the service",
                     "type": "string"
+                }
+            }
+        },
+        "rest.ListSnapshotsResponse": {
+            "type": "object",
+            "properties": {
+                "next_token": {
+                    "description": "If there are more entries in the list, this token can be used to fetch the next set of entries.",
+                    "type": "string"
+                },
+                "snapshots": {
+                    "description": "Snapshots, finished or being copied",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rest.GetSnapshotResponse"
+                    }
                 }
             }
         },

@@ -20,6 +20,8 @@ const (
 	CONTROLLER_VOLUME_ALREADY_CREATED = "volume already created"
 	CONTROLLER_VOLUME_CREATED         = "volume was created"
 	CONTROLLER_STORAGE_FULL           = "storage space full"
+	CONTROLLER_VOLUME_COPY_STARTED    = "volume copy was started"
+	CONTROLLER_VOLUME_COPYING         = "volume is being copied"
 
 	CONTROLLER_LIST_VMS        = "list VMs called"
 	CONTROLLER_LIST_VMS_FAILED = "list VMs failed"
@@ -52,4 +54,25 @@ const (
 	CONTROLLER_EXPAND_VOLUME        = "expand volume called"
 	CONTROLLER_EXPAND_VOLUME_FAILED = "unable to expand volume"
 	CONTROLLER_VOLUME_EXPANDED      = "volume waas expanded"
+
+	CONTROLLER_CREATE_SNAPSHOT        = "create snapshot called"
+	CONTROLLER_CREATE_SNAPSHOT_FAILED = "unable to create snapshot"
+	CONTROLLER_SNAPSHOT_EXISTS        = "snapshot exists with a different source volume"
+	CONTROLLER_SNAPSHOT_STARTED       = "snapshot copy was started"
+	CONTROLLER_SNAPSHOT_COPYING       = "snapshot is being copied"
+	CONTROLLER_SNAPSHOT_READY         = "snapshot is ready"
+
+	CONTROLLER_DELETE_SNAPSHOT        = "delete snapshot called"
+	CONTROLLER_DELETE_SNAPSHOT_FAILED = "unable to delete snapshot"
+	CONTROLLER_SNAPSHOT_DELETED       = "snapshot was deleted"
+
+	CONTROLLER_LIST_SNAPSHOTS        = "list snapshots called"
+	CONTROLLER_LIST_SNAPSHOTS_FAILED = "cannot list snapshots"
+	CONTROLLER_SNAPSHOTS_LISTED      = "snapshots were listed"
+
+	CONTROLLER_SHADOW_REMOVE_FAILED  = "unable to remove shadow copy"
+	CONTROLLER_ORPHAN_SHADOWS_FAILED = "unable to remove shadow copies left by an earlier run"
+	CONTROLLER_ORPHAN_SHADOWS        = "removed shadow copies left by an earlier run"
+	CONTROLLER_LEFTOVER_COPIES       = "removed copies left incomplete by an earlier run"
+	CONTROLLER_LEFTOVER_COPY_FAILED  = "unable to remove a copy left incomplete by an earlier run"
 )

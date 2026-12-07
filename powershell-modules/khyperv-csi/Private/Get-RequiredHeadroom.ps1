@@ -5,8 +5,9 @@ function Get-RequiredHeadroom {
         .DESCRIPTION
             On the system drive, MinFreeSpace is kept free so as not to starve
             the operating system. Elsewhere only a small margin is kept, to allow
-            for block sizing. New-Disk and Resize-Disk both use this, so a disk
-            that could be created at a size can also be grown to it.
+            for block sizing. New-Disk, Resize-Disk and Confirm-Capacity all
+            use this, so a disk that could be created at a size can also be
+            grown to it.
         .PARAMETER PVStore
             Directory where PersistentVolume VHDs are stored
         .OUTPUTS

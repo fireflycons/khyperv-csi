@@ -69,9 +69,10 @@ RequiredModules = @('Hyper-V')
 # NestedModules = @()
 
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
-FunctionsToExport = 'Dismount-Disk', 'Get-Attachments', 'Get-Capacity', 'Get-Disk', 
-               'Get-Disks', 'Get-Store', 'Get-VMId', 'Get-VirtualMachines', 'Mount-Disk', 
-               'New-Disk', 'New-TestVM', 'Remove-Disk', 'Resize-Disk', 'Test-Exception'
+FunctionsToExport = 'Confirm-Capacity', 'Dismount-Disk', 'Get-Attachments', 'Get-Capacity', 'Get-Disk',
+               'Get-Disks', 'Get-Snapshots', 'Get-Store', 'Get-VMId', 'Get-VirtualMachines', 'Initialize-DiskCopy', 'Mount-Disk',
+               'New-Disk', 'New-Shadow', 'New-TestVM', 'Remove-Disk', 'Remove-OrphanShadows', 'Remove-Shadow',
+               'Resize-Disk', 'Test-Exception'
 
 # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
 CmdletsToExport = @()

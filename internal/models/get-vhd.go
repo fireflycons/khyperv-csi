@@ -10,6 +10,9 @@ type GetVHDResponse struct {
 	// Size in bytes of the disk
 	Size int64 `json:"Size"`
 
+	// Size in bytes of the disk file, which is less than Size for a dynamic disk
+	FileSize int64 `json:"FileSize,omitempty"`
+
 	// UUID identifier of the disk
 	DiskIdentifier string `json:"DiskIdentifier"`
 

@@ -15,15 +15,18 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/fireflycons/hypervcsi/internal/external_mocks/mock_shell"
+	"github.com/fireflycons/hypervcsi/internal/filecopy"
 	"github.com/fireflycons/hypervcsi/internal/windows/powershell"
 )
 
 type ControllerTestSuite struct {
 	suite.Suite
-	runner    powershell.Runner
-	shell     *mock_shell.MockShell
-	server    *controllerServer
-	logBuffer *logBuffer
+	runner powershell.Runner
+	shell  *mock_shell.MockShell
+	// shadowShell is the shell of the server's shadowRunner
+	shadowShell *mock_shell.MockShell
+	server      *controllerServer
+	logBuffer   *logBuffer
 }
 
 var (
@@ -48,17 +51,31 @@ func (s *ControllerTestSuite) BeforeTest(suiteName, testName string) {
 	s.Require().NoError(err)
 	s.runner = r
 
+	s.shadowShell = mock_shell.NewMockShell(s.T())
+	s.shadowShell.EXPECT().Exit().Return(nil).Once()
+
+	sr, err := powershell.NewRunner(powershell.WithShell(s.shadowShell))
+
+	s.Require().NoError(err)
+
+	log := &logrus.Logger{
+		Out:          s.logBuffer,
+		Formatter:    new(logrus.TextFormatter),
+		Hooks:        make(logrus.LevelHooks),
+		Level:        logrus.InfoLevel,
+		ExitFunc:     os.Exit,
+		ReportCaller: false,
+	}
+
 	s.server = &controllerServer{
-		runner:  s.runner,
-		PVStore: os.TempDir(),
-		log: &logrus.Logger{
-			Out:          s.logBuffer,
-			Formatter:    new(logrus.TextFormatter),
-			Hooks:        make(logrus.LevelHooks),
-			Level:        logrus.InfoLevel,
-			ExitFunc:     os.Exit,
-			ReportCaller: false,
-		},
+		runner:       s.runner,
+		shadowRunner: sr,
+		copies:       filecopy.NewManager(maxConcurrentCopies, log),
+		openFile:     openFile,
+		snapshotJobs: map[string]*snapshotJob{},
+		volumeJobs:   map[string]string{},
+		PVStore:      os.TempDir(),
+		log:          log,
 	}
 
 }

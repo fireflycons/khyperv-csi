@@ -121,6 +121,12 @@ function Register-FakeHyperVMocks {
         FakeHyperV\New-FakeVhd @fakeParams
     }
 
+    Mock -ModuleName khyperv-csi Set-VHD {
+        if ($PesterBoundParameters.ContainsKey('ResetDiskIdentifier')) {
+            FakeHyperV\Reset-FakeVhdIdentifier -Path $Path
+        }
+    }
+
     Mock -ModuleName khyperv-csi Resize-VHD {
         FakeHyperV\Set-FakeVhdSize -Path $Path[0] -Size $SizeBytes
     }

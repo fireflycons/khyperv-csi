@@ -79,3 +79,12 @@ which the provisioner needs to publish capacity. Empty otherwise.
 {{- define "chart.storageCapacity" -}}
 {{- if semverCompare ">=1.24.0-0" .Capabilities.KubeVersion.Version }}true{{ end }}
 {{- end }}
+
+{{/*
+"true" when snapshots are enabled and the cluster serves the snapshot API
+(snapshot.storage.k8s.io/v1, from the CRDs of external-snapshotter). Without the
+API, the snapshotter sidecar could only log errors. Empty otherwise.
+*/}}
+{{- define "chart.snapshots" -}}
+{{- if and .Values.controller.supportsSnapshot (.Capabilities.APIVersions.Has "snapshot.storage.k8s.io/v1") }}true{{ end }}
+{{- end }}

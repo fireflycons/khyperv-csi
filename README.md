@@ -26,6 +26,8 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 * `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`
 * `LIST_VOLUMES_PUBLISHED_NODES`
 * `GET_CAPACITY` - with storage capacity tracking on Kubernetes 1.24 or later. The scheduler doesn't place a pod on a node whose host lacks the space for its new volumes.
+* `CREATE_DELETE_SNAPSHOT` and `LIST_SNAPSHOTS` - see [Snapshots, Restore and Clone](#snapshots-restore-and-clone)
+* `CLONE_VOLUME`
 
 ### Node
 
@@ -56,6 +58,9 @@ The following capabilities of the [CSI Specification](https://github.com/contain
     * Rebuild the cluster completely on compatible VMs.
     * Deploy new nodes that do support the KVP service, migrate your workloads there and delete the old nodes.
     * See if it is possible to install the missing services for your kernel version and distro. Your favourite AI LLM can probably help with this.
+* For snapshots, restore and clone:
+    * The cluster needs the snapshot CRDs and the snapshot-controller from [external-snapshotter](https://github.com/kubernetes-csi/external-snapshotter), which this chart doesn't install. See [Snapshots, Restore and Clone](#snapshots-restore-and-clone).
+    * Snapshots and clones need the service to run on Windows Server, because they copy the disk from a VSS shadow copy, which client Windows can't create on request. Restoring a snapshot needs no shadow copy.
 * For XFS volumes, the node kernel must be 5.15 or later. The driver formats XFS with the xfsprogs `lts_5.15` profile, so newer kernels can mount the volumes too.
 
 ## Installation
@@ -105,6 +110,7 @@ See also [full command line documentation](./docs/khypervprovider.exe/).
     | `.image.repository`      | No          | Default `fireflycons/hyperv-csi-plugin`                            |
     | `.image.tag`             | No          | Default `.Chart.appVersion`                                        |
     | `.controller.resources`, `.node.resources`, `.sidecars.resources` | No | Requests and memory limits for the plugin and sidecar containers. No CPU limits are set |
+    | `.controller.supportsSnapshot` | No | Default `true`. Install the snapshotter sidecar and the VolumeSnapshotClass `hv-snapshot`, if the cluster has the snapshot CRDs |
 
 The controller pod runs as an unprivileged user (65534) with a read-only root filesystem, and all its containers drop every capability. The node plugin container is privileged, as CSI node plugins must be: it formats block devices under `/dev` and mounts them into pod volumes on the host. The node-driver-registrar runs as root without capabilities, because it creates its socket in the kubelet's root-owned plugin registry.
 
@@ -147,3 +153,63 @@ parameters:
   blockSize: 1Mi
 allowVolumeExpansion: true
 ```
+
+## Snapshots, Restore and Clone
+
+A snapshot is a copy of a volume's VHDX, stored in the `snapshots` folder of the PV store. A new volume can be restored from a snapshot, or cloned from an existing PVC.
+
+### Setting up
+
+The cluster needs the snapshot CRDs and the snapshot-controller. Install them from the external-snapshotter release that matches the chart's snapshotter sidecar (`csiVersions.snapshotter`, v8.2.0 by default):
+
+```sh
+kubectl kustomize https://github.com/kubernetes-csi/external-snapshotter/client/config/crd?ref=v8.2.0 | kubectl apply -f -
+kubectl -n kube-system kustomize https://github.com/kubernetes-csi/external-snapshotter/deploy/kubernetes/snapshot-controller?ref=v8.2.0 | kubectl apply -f -
+```
+
+The chart adds the snapshotter sidecar and the VolumeSnapshotClass `hv-snapshot` only if the cluster has the CRDs when you install it. If you install the CRDs later, run `helm upgrade` again.
+
+### Taking a snapshot
+
+```yaml
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: data-snap
+spec:
+  volumeSnapshotClassName: hv-snapshot
+  source:
+    persistentVolumeClaimName: data
+```
+
+* Snapshots are **crash-consistent**. The disk is copied from a VSS shadow copy of the host's volume, which captures it at one moment, as if the VM had lost power: data that the VM had not yet written to disk, such as writes an application hasn't synced, is missing. The filesystem in the VM isn't frozen, and applications aren't asked to flush their writes. Stop or quiesce applications such as databases first if you need more than that.
+* The copy runs in the background. The VolumeSnapshot reports `readyToUse: false` until it is done, which takes as long as copying the VHDX file on the host.
+* The service makes one copy at a time. Other snapshots, restores and clones wait their turn, while all the other volume operations carry on as usual.
+* A snapshot takes as much space as its VHDX file, and there must be room for it in the PV store as for a new volume.
+
+### Restoring a snapshot, and cloning a volume
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-restored
+spec:
+  storageClassName: hv-block-storage
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+  dataSource:
+    apiGroup: snapshot.storage.k8s.io
+    kind: VolumeSnapshot
+    name: data-snap
+```
+
+To clone a volume instead, use `dataSource: {kind: PersistentVolumeClaim, name: data}`. Kubernetes requires the source PVC to be in the same namespace and of the same StorageClass. The source can be in use.
+
+* The new volume is a copy of the source's VHDX file, with a new disk identifier. The PVC stays `Pending` until the copy is done.
+* The requested size must be at least the source's size. If it is larger, the disk is grown, and the filesystem is grown when the volume is first mounted.
+* A copy keeps the source's block and sector sizes. StorageClass parameters are ignored for a volume with a source.
+* A clone is crash-consistent, as a snapshot is.
+* Don't delete a VolumeSnapshot while a PVC is being restored from it. Kubernetes keeps the snapshot until the PVC is provisioned, but external-provisioner won't finish provisioning from a snapshot that is being deleted, so the PVC stays `Pending`. If you then delete the PVC, the restored VHDX is left in the PV store, named after the PVC (`pvc-<uid>;<id>.vhdx`), and you must delete it by hand. The snapshot itself goes at snapshot-controller's next resync, which can take 15 minutes.

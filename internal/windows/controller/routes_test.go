@@ -73,6 +73,12 @@ func (s *ControllerTestSuite) TestInvalidIdentifiersAreRejected() {
 			request{http.MethodDelete, "/attachment/" + e + "/volume/" + validID},
 			request{http.MethodDelete, "/attachment/" + validID + "/volume/" + e},
 			request{http.MethodGet, "/vm?id=" + url.QueryEscape(id)},
+			request{http.MethodDelete, "/snapshot/" + e},
+			request{http.MethodPost, "/snapshot/snap-1/volume/" + e},
+			request{http.MethodGet, "/snapshots?sourcevolumeid=" + url.QueryEscape(id)},
+			request{http.MethodGet, "/snapshots?snapshotid=" + url.QueryEscape(id)},
+			request{http.MethodPost, "/volume/pvc-1/size/1024?sourceSnapshotId=" + url.QueryEscape(id)},
+			request{http.MethodPost, "/volume/pvc-1/size/1024?sourceVolumeId=" + url.QueryEscape(id)},
 		)
 	}
 
@@ -81,10 +87,18 @@ func (s *ControllerTestSuite) TestInvalidIdentifiersAreRejected() {
 		requests = append(requests,
 			request{http.MethodGet, "/volume/" + e},
 			request{http.MethodPost, "/volume/" + e + "/size/1024"},
+			request{http.MethodPost, "/snapshot/" + e + "/volume/" + validID},
 		)
 	}
 
-	requests = append(requests, request{http.MethodGet, "/vm"})
+	requests = append(requests,
+		request{http.MethodGet, "/vm"},
+		request{http.MethodGet, "/snapshots?maxentries=x"},
+		request{http.MethodGet, "/snapshots?maxentries=-1"},
+		// One source, without options
+		request{http.MethodPost, "/volume/pvc-1/size/1024?sourceSnapshotId=" + validID + "&sourceVolumeId=" + validID},
+		request{http.MethodPost, "/volume/pvc-1/size/1024?sourceSnapshotId=" + validID + "&blockSize=1048576"},
+	)
 
 	router := s.newRouteTestRouter()
 
