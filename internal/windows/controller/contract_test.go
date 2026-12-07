@@ -4,9 +4,13 @@ package controller
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-semver/semver"
 	"github.com/stretchr/testify/mock"
@@ -43,6 +47,36 @@ func (s *ControllerTestSuite) TestContract() {
 			{Name: "node-2", ID: "3F2504E0-4F89-11D3-9A0C-0305E82C3301", Path: `C:\ProgramData\Microsoft\Windows\Hyper-V`, Generation: 1},
 		},
 	}
+
+	snapshotTime, err := time.Parse(time.RFC3339Nano, contract.SnapshotTime)
+	s.Require().NoError(err)
+
+	snapshot := models.Snapshot{
+		SnapshotID:     contract.SnapshotID,
+		Name:           contract.SnapshotName,
+		SourceVolumeID: contract.VolumeID,
+		Size:           contract.VolumeSize,
+		CreationTime:   snapshotTime,
+	}
+
+	// Sorted by ID and paged, the service sends the first two.
+	snapshots := []models.Snapshot{
+		{SnapshotID: "ffffffff-0000-4000-8000-000000000000", Name: "snap-3", SourceVolumeID: contract.VolumeID, Size: contract.VolumeSize, CreationTime: snapshotTime},
+		snapshot,
+		{SnapshotID: "c56a4180-65aa-42ec-a945-5fd21dec0538", Name: "snap-2", SourceVolumeID: contract.VolumeID, Size: contract.ExpandedSize, CreationTime: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)},
+	}
+
+	// DeleteSnapshot removes files itself, in a store of its own
+	s.server.PVStore = s.T().TempDir()
+
+	// The copies of the cases that create a volume from a source fail at
+	// once, so that they make no PowerShell calls after the response.
+	s.server.openFile = func(string) (io.ReadCloser, error) {
+		return nil, errors.New("not copied in this test")
+	}
+
+	// Each copy case starts with no copy tracked under the volume's name.
+	newCopy := func() { s.server.volumeJobs = map[string]string{} }
 
 	// What each PowerShell call made by the handler returns, in order.
 	ok := func(v any) func() {
@@ -92,6 +126,24 @@ func (s *ControllerTestSuite) TestContract() {
 		contract.GetVM:           {ok(vms)},
 		contract.HealthCheck: {func() {
 			s.shell.EXPECT().Version().Return(semver.New("5.1.0")).Once()
+		}},
+		// Get-PVSnapshots finds it finished.
+		contract.CreateSnapshot: {ok([]models.Snapshot{snapshot})},
+		// No PowerShell: the service deletes the files.
+		contract.DeleteSnapshot: {},
+		contract.ListSnapshots:  {ok(snapshots)},
+		// The volume isn't found by name, Get-PVSnapshots finds the snapshot,
+		// whose file is in the store, and Confirm-PVCapacity finds room.
+		contract.RestoreSnapshot: {newCopy, func() {
+			dir := s.server.snapshotStore()
+			s.Require().NoError(os.MkdirAll(dir, dirMode))
+			s.Require().NoError(os.WriteFile(filepath.Join(dir, copyFileName(contract.SnapshotName, contract.SnapshotID)), nil, 0o600))
+		}, notFound, ok([]models.Snapshot{snapshot}), empty},
+		// The volume isn't found by name, the source is found by ID,
+		// Confirm-PVCapacity finds room, then the copy is made from a shadow.
+		contract.CloneVolume: {newCopy, notFound, ok(disk), empty, func() {
+			s.expectShadow("New-PVShadow", s.JSON(models.Shadow{ID: "{3F2504E0-4F89-11D3-9A0C-0305E82C3301}", Path: disk.Path}))
+			s.expectShadow("Remove-PVShadow", "")
 		}},
 	}
 

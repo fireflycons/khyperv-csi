@@ -52,6 +52,12 @@ Describe 'Private functions' {
             $found[0].FullName | Should -Be $disk1.Path
         }
 
+        It 'finds every disk, and only disks, with neither name nor ID' {
+            $found = @(Invoke-FindDiskFile @{ PVStore = $store })
+
+            $found.FullName | Sort-Object | Should -Be (@($disk1.Path, $disk10.Path) | Sort-Object)
+        }
+
         It 'ignores case when matching the ID' {
             $found = @(Invoke-FindDiskFile @{ PVStore = $store; Id = $disk1.DiskIdentifier.ToLowerInvariant() })
 

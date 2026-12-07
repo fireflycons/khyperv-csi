@@ -167,6 +167,27 @@ function Set-FakeVhdSize {
     $vhd.Size = $Size
 }
 
+function Reset-FakeVhdIdentifier {
+    <#
+        .SYNOPSIS
+            Implements Set-VHD -ResetDiskIdentifier: gives the disk a new identifier
+    #>
+    param (
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    $vhd = Get-FakeVhd -Path $Path
+    if (-not $vhd) {
+        throw "Fake: VHD $Path not found"
+    }
+
+    $script:Vhds.Remove($vhd.DiskIdentifier)
+    $vhd.DiskIdentifier = [guid]::NewGuid().ToString().ToUpperInvariant()
+    $script:Vhds[$vhd.DiskIdentifier] = $vhd
+    Set-Content -LiteralPath $Path -Value $vhd.DiskIdentifier -NoNewline
+}
+
 # --- Virtual machines ------------------------------------------------------------
 
 function Add-FakeVM {
@@ -407,7 +428,7 @@ function Get-FakeVolume {
 
 Export-ModuleMember -Function @(
     'Reset-FakeHyperV',
-    'Add-FakeVhd', 'New-FakeVhd', 'Get-FakeVhd', 'Set-FakeVhdSize',
+    'Add-FakeVhd', 'New-FakeVhd', 'Get-FakeVhd', 'Set-FakeVhdSize', 'Reset-FakeVhdIdentifier',
     'Add-FakeVM', 'Find-FakeVM',
     'Get-FakeController', 'Add-FakeDrive', 'Add-FakeAttachment', 'Remove-FakeDrive', 'Get-FakeAttachment',
     'Add-FakeVolume', 'Get-FakeVolume'

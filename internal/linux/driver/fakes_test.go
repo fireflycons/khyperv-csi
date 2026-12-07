@@ -8,8 +8,10 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kubernetes-csi/csi-test/v5/pkg/sanity"
@@ -28,8 +30,137 @@ type fakeClient struct {
 	createVolumeErr *rest.Error
 	listVolumesErr  *rest.Error
 
-	// The options of the last CreateVolume call
+	// The options and source of the last CreateVolume call
 	createVolumeOptions rest.VolumeOptions
+	createVolumeSource  rest.VolumeSource
+
+	// Snapshots by ID. They are ready at once. Made on first use.
+	snapshots map[string]*rest.GetSnapshotResponse
+}
+
+// checkSource returns the service's error for a copy of a source that is
+// missing, or larger than the new volume.
+func (f *fakeClient) checkSource(source rest.VolumeSource, sizeBytes int64) error {
+
+	var (
+		sourceSize int64
+		found      bool
+	)
+
+	switch {
+	case source.SnapshotID != "":
+		var snap *rest.GetSnapshotResponse
+		if snap, found = f.snapshots[source.SnapshotID]; found {
+			sourceSize = snap.Size
+		}
+
+	case source.VolumeID != "":
+		var vol *models.GetVHDResponse
+		if vol, found = f.volumes[source.VolumeID]; found {
+			sourceSize = vol.Size
+		}
+
+	default:
+		return nil
+	}
+
+	if !found {
+		return &rest.Error{Code: codes.NotFound, Message: "volume source not found"}
+	}
+
+	if sizeBytes < sourceSize {
+		return &rest.Error{Code: codes.OutOfRange, Message: "requested size is smaller than the source's"}
+	}
+
+	return nil
+}
+
+func (f *fakeClient) CreateSnapshot(_ context.Context, name, sourceVolumeId string) (*rest.GetSnapshotResponse, error) {
+
+	for _, snap := range f.snapshots {
+		if snap.Name == name {
+			if snap.SourceVolumeID == sourceVolumeId {
+				return snap, nil
+			}
+
+			return nil, &rest.Error{
+				Code:    codes.AlreadyExists,
+				Message: "snapshot exists with a different source volume",
+			}
+		}
+	}
+
+	vol, ok := f.volumes[sourceVolumeId]
+
+	if !ok {
+		return nil, &rest.Error{
+			Code:    codes.NotFound,
+			Message: fmt.Sprintf("volume %s not found", sourceVolumeId),
+		}
+	}
+
+	if f.snapshots == nil {
+		f.snapshots = map[string]*rest.GetSnapshotResponse{}
+	}
+
+	snap := &rest.GetSnapshotResponse{
+		ID:             uuid.NewString(),
+		Name:           name,
+		SourceVolumeID: sourceVolumeId,
+		Size:           vol.Size,
+		CreationTime:   time.Now().UTC(),
+		ReadyToUse:     true,
+	}
+
+	f.snapshots[snap.ID] = snap
+
+	return snap, nil
+}
+
+func (f *fakeClient) DeleteSnapshot(_ context.Context, snapshotId string) error {
+	delete(f.snapshots, snapshotId)
+	return nil
+}
+
+// ListSnapshots pages as the service does: sorted by ID, the token being the
+// offset of the first entry.
+func (f *fakeClient) ListSnapshots(_ context.Context, maxEntries int, nextToken, sourceVolumeId, snapshotId string) (*rest.ListSnapshotsResponse, error) {
+
+	var snapshots []*rest.GetSnapshotResponse
+
+	for _, snap := range f.snapshots {
+		if (sourceVolumeId == "" || snap.SourceVolumeID == sourceVolumeId) && (snapshotId == "" || snap.ID == snapshotId) {
+			snapshots = append(snapshots, snap)
+		}
+	}
+
+	slices.SortFunc(snapshots, func(a, b *rest.GetSnapshotResponse) int {
+		return strings.Compare(a.ID, b.ID)
+	})
+
+	offset := 0
+
+	if nextToken != "" {
+		var err error
+		if offset, err = strconv.Atoi(nextToken); err != nil || offset < 0 || offset > len(snapshots) {
+			return nil, &rest.Error{
+				Code:    codes.Aborted,
+				Message: "invalid starting token",
+			}
+		}
+	}
+
+	end := len(snapshots)
+	if maxEntries > 0 {
+		end = min(offset+maxEntries, len(snapshots))
+	}
+
+	resp := &rest.ListSnapshotsResponse{Snapshots: snapshots[offset:end]}
+	if end < len(snapshots) {
+		resp.NextToken = strconv.Itoa(end)
+	}
+
+	return resp, nil
 }
 
 var _ hyperv.Client = (*fakeClient)(nil)
@@ -81,9 +212,10 @@ func (f *fakeClient) ListVolumes(_ context.Context, maxEntries int, nextToken st
 	}, nil
 }
 
-func (f *fakeClient) CreateVolume(_ context.Context, name string, sizeBytes int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error) {
+func (f *fakeClient) CreateVolume(_ context.Context, name string, sizeBytes int64, options rest.VolumeOptions, source rest.VolumeSource) (*rest.GetVolumeResponse, error) {
 
 	f.createVolumeOptions = options
+	f.createVolumeSource = source
 
 	if f.createVolumeErr != nil {
 		return nil, f.createVolumeErr
@@ -103,6 +235,11 @@ func (f *fakeClient) CreateVolume(_ context.Context, name string, sizeBytes int6
 				Message: "volume exists with different properties",
 			}
 		}
+	}
+
+	// A copy is made at once, unlike the service's
+	if err := f.checkSource(source, sizeBytes); err != nil {
+		return nil, err
 	}
 
 	newId := uuid.NewString()

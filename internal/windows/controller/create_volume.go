@@ -20,15 +20,27 @@ import (
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 )
 
-func (s *controllerServer) CreateVolume(name string, size int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error) {
+func (s *controllerServer) CreateVolume(name string, size int64, options rest.VolumeOptions, source rest.VolumeSource) (*rest.GetVolumeResponse, error) {
 
 	log := s.log.WithFields(logrus.Fields{
 		"volume_name":    name,
 		"storage_size":   common.FormatBytes(size),
 		"volume_options": options,
+		"volume_source":  source,
 		"method":         "create_volume",
 	})
 	log.Info(messages.CONTROLLER_CREATE_VOLUME)
+
+	if source.IsSet() {
+		s.copyMu.Lock()
+		defer s.copyMu.Unlock()
+
+		// A copy that is running, or failed, is the answer. A finished one
+		// is found by name below.
+		if err := s.volumeCopyStatus(name, log); err != nil {
+			return nil, err
+		}
+	}
 
 	vol, err := vhd.GetByName(s.runner, s.PVStore, name)
 
@@ -60,6 +72,10 @@ func (s *controllerServer) CreateVolume(name string, size int64, options rest.Vo
 			ID:   vol.DiskIdentifier,
 			Size: vol.Size,
 		}, nil
+	}
+
+	if source.IsSet() {
+		return nil, s.startVolumeCopy(name, size, source, log)
 	}
 
 	vol, err = vhd.New(

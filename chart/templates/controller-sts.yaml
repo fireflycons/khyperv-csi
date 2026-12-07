@@ -158,7 +158,7 @@ spec:
           volumeMounts:
             - name: socket-dir
               mountPath: {{ $socketDir }}
-{{- if .Values.controller.supportsSnapshot }}
+{{- if include "chart.snapshots" . }}
         - name: csi-snapshotter
           image: registry.k8s.io/sig-storage/csi-snapshotter:{{ .Values.csiVersions.snapshotter }}
           args:

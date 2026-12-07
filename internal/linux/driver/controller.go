@@ -86,23 +86,37 @@ func (d *Driver) CreateVolume(ctx context.Context, req *csi.CreateVolumeRequest)
 		return nil, status.Errorf(codes.ResourceExhausted, "volumes can only be created on Hyper-V host %q, which is not in the requisite topology", d.hostName)
 	}
 
+	source, err := volumeSource(req.VolumeContentSource)
+	if err != nil {
+		return nil, err
+	}
+
 	volumeName := req.Name
 
 	log := d.log.WithFields(logrus.Fields{
 		"volume_name":         volumeName,
 		"storage_size":        common.FormatBytes(size),
 		"volume_options":      options,
+		"volume_source":       source,
 		"method":              "create_volume",
 		"volume_capabilities": req.VolumeCapabilities,
 	})
 	log.Info("create volume called")
 
+	if source.IsSet() && options != (rest.VolumeOptions{}) {
+		// A copy has its source's layout, which can't be changed
+		log.Warn("StorageClass parameters are ignored for a volume with a source")
+		options = rest.VolumeOptions{}
+	}
+
 	// Call the backend to create the volume.
 	// If it already exists and is the same size, it will return success and the existing volume.
 	// If it already exists and is a different size, it will return an error.
-	// Else it will attempt to create the volume and return the status
+	// Else it will attempt to create the volume and return the status.
+	// A volume with a source is copied in the background, and the backend
+	// returns ABORTED until the copy is done: the provisioner calls again.
 
-	vol, err := d.hypervClient.CreateVolume(ctx, volumeName, size, options)
+	vol, err := d.hypervClient.CreateVolume(ctx, volumeName, size, options, source)
 
 	if err != nil {
 		return nil, processErrorReturn(err, log, "create volume")
@@ -113,11 +127,43 @@ func (d *Driver) CreateVolume(ctx context.Context, req *csi.CreateVolumeRequest)
 			VolumeId:           vol.ID,
 			CapacityBytes:      vol.Size,
 			AccessibleTopology: []*csi.Topology{d.topology()},
+			ContentSource:      req.VolumeContentSource,
 		},
 	}
 
 	log.WithField("response", resp).Info("volume created successfully")
 	return resp, nil
+}
+
+// volumeSource returns the snapshot or volume to copy into a new volume, if
+// any. The backend's IDs are UUIDs, so any other ID is not found.
+func volumeSource(src *csi.VolumeContentSource) (rest.VolumeSource, error) {
+
+	var source rest.VolumeSource
+
+	switch {
+	case src == nil:
+		return source, nil
+
+	case src.GetSnapshot() != nil:
+		source.SnapshotID = src.GetSnapshot().GetSnapshotId()
+
+		if uuid.Validate(source.SnapshotID) != nil {
+			return source, status.Errorf(codes.NotFound, "source snapshot %q not found", source.SnapshotID)
+		}
+
+	case src.GetVolume() != nil:
+		source.VolumeID = src.GetVolume().GetVolumeId()
+
+		if uuid.Validate(source.VolumeID) != nil {
+			return source, status.Errorf(codes.NotFound, "source volume %q not found", source.VolumeID)
+		}
+
+	default:
+		return source, status.Error(codes.InvalidArgument, "unsupported volume content source")
+	}
+
+	return source, nil
 }
 
 // DeleteVolume deletes the given volume. The function is idempotent,
@@ -426,8 +472,9 @@ func (d *Driver) ControllerGetCapabilities(ctx context.Context, req *csi.Control
 		csi.ControllerServiceCapability_RPC_CREATE_DELETE_VOLUME,
 		csi.ControllerServiceCapability_RPC_PUBLISH_UNPUBLISH_VOLUME,
 		csi.ControllerServiceCapability_RPC_LIST_VOLUMES,
-		// csi.ControllerServiceCapability_RPC_CREATE_DELETE_SNAPSHOT,
-		// csi.ControllerServiceCapability_RPC_LIST_SNAPSHOTS,
+		csi.ControllerServiceCapability_RPC_CREATE_DELETE_SNAPSHOT,
+		csi.ControllerServiceCapability_RPC_LIST_SNAPSHOTS,
+		csi.ControllerServiceCapability_RPC_CLONE_VOLUME,
 		csi.ControllerServiceCapability_RPC_EXPAND_VOLUME,
 		csi.ControllerServiceCapability_RPC_LIST_VOLUMES_PUBLISHED_NODES,
 		csi.ControllerServiceCapability_RPC_GET_CAPACITY,

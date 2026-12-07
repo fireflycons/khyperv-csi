@@ -2,7 +2,7 @@
 
 How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. The tests have since been renumbered: test 3 (topology and capacity) is new. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
+The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. The tests have since been renumbered: test 3 (topology and capacity) and test 8 (snapshots, restore and clone) are new, and csi-sanity is now test 9. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
 
 ## Open items
 
@@ -87,6 +87,8 @@ On Windows, give `--set-file` a path with forward slashes: Helm reads backslashe
 
 The chart creates the StorageClasses `hv-block-storage`, `hv-block-storage-retain`, `hv-block-storage-xfs` and `hv-block-storage-xfs-retain`. It marks `hv-block-storage` as the cluster's default. They use `WaitForFirstConsumer` binding, so a PVC stays `Pending` until a pod uses it. When upgrading a release from before that change, delete the four StorageClasses first (see Installation in the README).
 
+The chart adds the snapshotter sidecar and the VolumeSnapshotClass `hv-snapshot` only if the cluster serves `snapshot.storage.k8s.io/v1` when the chart is installed. Install the external-snapshotter CRDs and snapshot-controller first (see Snapshots, Restore and Clone in the README), or run `helm upgrade` again after installing them. Check with `kubectl get volumesnapshotclass hv-snapshot`, and that the controller pod has a `csi-snapshotter` container.
+
 ## Tests
 
 Run these in order. Record any failure with the service's event log (Windows Event Viewer, Application log, source `khypervprovider`) and the controller and node pod logs. Before the 2026-12-06 fix, the service wrote nothing to the event log.
@@ -125,4 +127,12 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
 7. **Service restart and outage.**
    - `Restart-Service khypervprovider` is too quick for the controller's readiness probe to notice.
    - Stop the service for over 90 seconds. The controller's readiness goes false after about 80 seconds (3 failures, 30 seconds apart), and the pod is not restarted. Start the service: readiness recovers within about 30 seconds, and a new PVC provisions for a new pod.
-8. **Optional: CSI spec compliance.** Run `csi-sanity` against the controller's socket.
+8. **Snapshots, restore and clone.** The host must run Windows Server, which can create VSS shadow copies. Use a volume of a few GB, with a pod writing to it continuously, for example `while true; do date >> /data/log; dd if=/dev/urandom of=/data/fill bs=1M count=100 conv=fsync; done`.
+   - Create a VolumeSnapshot of the PVC. It reports `readyToUse: false`, then `true` when the copy is done. `snapshots\<name>;<id>.vhdx` appears in the PV store, and nothing is left in `.copying`. `vssadmin list shadows` shows a shadow copy only while the copy runs.
+   - While a multi-GB copy runs, `curl.exe -H "X-Api-Key: $key" "$url/volumes"` returns at once.
+   - `$url/snapshots` lists the snapshot, with the source volume's ID as `sourceVolumeId`.
+   - Restore the snapshot into a new PVC larger than the source, with a pod that uses it. The PVC stays `Pending` while the copy runs (the provisioner logs ABORTED and retries). The new VHDX has a DiskIdentifier of its own. In the pod, `df` shows the larger size, and the end of `/data/log` is from about when the snapshot was taken. A restore smaller than the source fails with `OutOfRange`.
+   - Clone the PVC while the writing pod still runs, and mount the clone in another pod. The data is there.
+   - Restart the service during a copy (`Restart-Service khypervprovider`). The event log reports the removal of the shadow copies left by the earlier run, `vssadmin list shadows` shows none of them, and the snapshot or volume is then copied again from the start, keeping a snapshot's ID.
+   - Delete the VolumeSnapshot: its file goes from `snapshots`. Delete the restored and cloned PVCs: their VHDXs go.
+9. **Optional: CSI spec compliance.** Run `csi-sanity` against the controller's socket.

@@ -28,8 +28,10 @@ const (
 
 type Client interface {
 
-	// CreateVolume creates a new VHD with the given name, size and options
-	CreateVolume(ctx context.Context, name string, sizeBytes int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error)
+	// CreateVolume creates a new VHD with the given name, size and options, or
+	// a copy of the source if it is set. A copy is made in the background: the
+	// call returns code ABORTED until it is done.
+	CreateVolume(ctx context.Context, name string, sizeBytes int64, options rest.VolumeOptions, source rest.VolumeSource) (*rest.GetVolumeResponse, error)
 
 	// DeleteVolume deletes a VHD with the given ID
 	DeleteVolume(ctx context.Context, volumeId string) error
@@ -60,6 +62,17 @@ type Client interface {
 
 	// HealthCheck performs a health check on the Hyper-V REST service
 	HealthCheck(ctx context.Context) (*rest.HealthyResponse, error)
+
+	// CreateSnapshot starts a snapshot of a volume, or reports on the one with
+	// that name. ReadyToUse is false until its copy is done.
+	CreateSnapshot(ctx context.Context, name, sourceVolumeId string) (*rest.GetSnapshotResponse, error)
+
+	// DeleteSnapshot deletes a snapshot, stopping its copy if it is running
+	DeleteSnapshot(ctx context.Context, snapshotId string) error
+
+	// ListSnapshots returns a page of snapshots, only those of the source
+	// volume or with the snapshot ID if either is set
+	ListSnapshots(ctx context.Context, maxEntries int, nextToken, sourceVolumeId, snapshotId string) (*rest.ListSnapshotsResponse, error)
 }
 
 type noResult struct{}
@@ -91,8 +104,9 @@ func NewClient(baseURL string, httpClient httpClient, apiKey string, logger *log
 
 var errNegativeValue = errors.New("argument value cannot be negative")
 
-// CreateVolume creates a new VHD with the given name, size and options
-func (c client) CreateVolume(ctx context.Context, name string, sizeBytes int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error) {
+// CreateVolume creates a new VHD with the given name, size and options, or a
+// copy of the source if it is set.
+func (c client) CreateVolume(ctx context.Context, name string, sizeBytes int64, options rest.VolumeOptions, source rest.VolumeSource) (*rest.GetVolumeResponse, error) {
 
 	if sizeBytes < 0 {
 		return nil, errNegativeValue
@@ -100,7 +114,7 @@ func (c client) CreateVolume(ctx context.Context, name string, sizeBytes int64, 
 
 	target := c.addr.ResolveReference(&url.URL{
 		Path:     "volume/" + name + "/size/" + strconv.FormatInt(sizeBytes, 10),
-		RawQuery: options.Query().Encode(),
+		RawQuery: rest.CreateVolumeQuery(options, source).Encode(),
 	})
 
 	return apiCall[*rest.GetVolumeResponse](ctx, c, "create volume", target, "POST")
@@ -176,6 +190,47 @@ func (c client) GetVm(ctx context.Context, nodeId string) (*rest.GetVMResponse, 
 
 	return apiCall[*rest.GetVMResponse](ctx, c, "get vm", target, "GET")
 
+}
+
+// CreateSnapshot starts a snapshot of a volume, or reports on the one with that name
+func (c client) CreateSnapshot(ctx context.Context, name, sourceVolumeId string) (*rest.GetSnapshotResponse, error) {
+
+	target := c.addr.ResolveReference(&url.URL{
+		Path: "snapshot/" + name + "/volume/" + sourceVolumeId,
+	})
+
+	return apiCall[*rest.GetSnapshotResponse](ctx, c, "create snapshot", target, "POST")
+}
+
+// DeleteSnapshot deletes a snapshot
+func (c client) DeleteSnapshot(ctx context.Context, snapshotId string) error {
+
+	target := c.addr.ResolveReference(&url.URL{
+		Path: "snapshot/" + snapshotId,
+	})
+
+	_, err := apiCall[*noResult](ctx, c, "delete snapshot", target, "DELETE")
+	return err
+}
+
+// ListSnapshots returns a page of snapshots
+func (c client) ListSnapshots(ctx context.Context, maxEntries int, nextToken, sourceVolumeId, snapshotId string) (*rest.ListSnapshotsResponse, error) {
+
+	if maxEntries < 0 {
+		return nil, errNegativeValue
+	}
+
+	target := c.addr.ResolveReference(&url.URL{
+		Path: "snapshots",
+		RawQuery: url.Values{
+			"maxentries":     {strconv.FormatInt(int64(maxEntries), 10)},
+			"nexttoken":      {nextToken},
+			"sourcevolumeid": {sourceVolumeId},
+			"snapshotid":     {snapshotId},
+		}.Encode(),
+	})
+
+	return apiCall[*rest.ListSnapshotsResponse](ctx, c, "list snapshots", target, "GET")
 }
 
 type publishOp int

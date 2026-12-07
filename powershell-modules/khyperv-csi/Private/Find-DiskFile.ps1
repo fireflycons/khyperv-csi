@@ -1,11 +1,12 @@
 function Find-DiskFile {
     <#
         .SYNOPSIS
-            Find disk files in the PV store by exact name or ID
+            Find disk files in the PV store by exact name or ID, or all of them
 
         .DESCRIPTION
             Disk files are named "<name>;<id>.vhd" or "<name>;<id>.vhdx".
-            Returns the files whose name or ID equals the one given, ignoring
+            With neither name nor ID, returns every file named that way.
+            Otherwise returns the files whose name or ID equals the one given, ignoring
             case as Windows file names do. The value is compared as text, never
             used as a wildcard, so characters such as '*', '?' and '[' only
             match themselves.
@@ -23,7 +24,7 @@ function Find-DiskFile {
             [System.IO.FileInfo] Zero or more matching files
     #>
 
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'All')]
     param (
         [Parameter(Mandatory)]
         [string]$PVStore,
@@ -43,11 +44,10 @@ function Find-DiskFile {
                 return $false
             }
 
-            if ($PSCmdlet.ParameterSetName -eq 'ByID') {
-                $Matches['id'] -eq $Id
-            }
-            else {
-                $Matches['name'] -eq $Name
+            switch ($PSCmdlet.ParameterSetName) {
+                'ByID' { $Matches['id'] -eq $Id }
+                'ByName' { $Matches['name'] -eq $Name }
+                default { $true }
             }
         }
 }

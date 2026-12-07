@@ -29,8 +29,11 @@ controller:
   healthPort: 8080
   # Port of the livenessprobe sidecar, which checks the plugin over CSI
   livenessPort: 9808
-  # TODO - remove when support is added
-  supportsSnapshot: false
+  # Run the snapshotter sidecar and create the VolumeSnapshotClass hv-snapshot.
+  # Both are installed only if the cluster already has the snapshot CRDs, from
+  # external-snapshotter, which this chart doesn't install. If you install the
+  # CRDs later, upgrade the release.
+  supportsSnapshot: true
   # Resources for the controller's plugin container. No CPU limit, so it isn't throttled.
   resources:
     requests:

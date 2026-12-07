@@ -96,6 +96,17 @@ function New-VHD {
     Write-StubError 'New-VHD'
 }
 
+function Set-VHD {
+    [CmdletBinding()]
+    param (
+        [Parameter(Position = 0)]
+        [string]$Path,
+        [switch]$ResetDiskIdentifier,
+        [switch]$Force
+    )
+    Write-StubError 'Set-VHD'
+}
+
 function Resize-VHD {
     [CmdletBinding()]
     param (
@@ -210,12 +221,55 @@ function Get-Volume {
     Write-StubError 'Get-Volume'
 }
 
-Export-ModuleMember -Function @(
+# --- CIM (used for VSS shadow copies) ----------------------------------------
+# Exported only where the real cmdlets don't exist, i.e. off Windows. On
+# Windows the real ones stay visible, because Windows PowerShell 5.1 reads a
+# drive's free space (Get-FreeSpace) through Get-CimInstance; tests mock them.
+
+function Invoke-CimMethod {
+    [CmdletBinding()]
+    param (
+        [string]$ClassName,
+        [string]$MethodName,
+        [System.Collections.IDictionary]$Arguments
+    )
+    Write-StubError 'Invoke-CimMethod'
+}
+
+function Get-CimInstance {
+    [CmdletBinding()]
+    param (
+        [string]$ClassName,
+        [string]$Filter
+    )
+    Write-StubError 'Get-CimInstance'
+}
+
+function Remove-CimInstance {
+    [CmdletBinding()]
+    param (
+        [Parameter(ValueFromPipeline = $true)]
+        [object]$InputObject
+    )
+    process {
+        Write-StubError 'Remove-CimInstance'
+    }
+}
+
+$exports = @(
     'Get-VM', 'New-VM', 'Set-VMProcessor',
-    'Get-VHD', 'New-VHD', 'Resize-VHD',
+    'Get-VHD', 'New-VHD', 'Set-VHD', 'Resize-VHD',
     'Get-VMScsiController', 'Add-VMScsiController',
     'Add-VMHardDiskDrive', 'Remove-VMHardDiskDrive',
     'Get-VMDvdDrive', 'Remove-VMDvdDrive',
     'Get-VMSwitch', 'Add-VMNetworkAdapter',
     'Get-Volume'
 )
+
+foreach ($cim in 'Invoke-CimMethod', 'Get-CimInstance', 'Remove-CimInstance') {
+    if (-not (Get-Command -Name $cim -CommandType Cmdlet -ErrorAction SilentlyContinue)) {
+        $exports += $cim
+    }
+}
+
+Export-ModuleMember -Function $exports

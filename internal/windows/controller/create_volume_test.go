@@ -40,7 +40,7 @@ func (s *ControllerTestSuite) TestCreate() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(newVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{}, rest.VolumeSource{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -70,7 +70,7 @@ func (s *ControllerTestSuite) TestCreateUnderMinSize() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(newVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{}, rest.VolumeSource{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -99,7 +99,7 @@ func (s *ControllerTestSuite) TestCreateIdempotent() {
 
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(existingVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{}, rest.VolumeSource{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -116,7 +116,7 @@ func (s *ControllerTestSuite) TestCreateResourceExhausted() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "RESOURCE_EXHAUSTED : Insufficient storage", errors.New("exit status 1")).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{}, rest.VolumeSource{})
 	s.Require().Nil(actual)
 
 	targetErr := &rest.Error{}
@@ -141,7 +141,7 @@ func (s *ControllerTestSuite) TestCreateWithDifferentSizeWhenDiskExistsIsError()
 
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(exitingVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{}, rest.VolumeSource{})
 	s.Require().Nil(actual)
 
 	targetErr := &rest.Error{}
@@ -182,7 +182,7 @@ func (s *ControllerTestSuite) TestCreateWithOptions() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(passesOptions).Return(s.JSON(newVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, options)
+	actual, err := s.server.CreateVolume("pv1", size, options, rest.VolumeSource{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(diskId, actual.ID)
@@ -199,7 +199,7 @@ func (s *ControllerTestSuite) TestCreateWithoutOptionsPassesNone() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(passesNoOptions).Return(s.JSON(&models.GetVHDResponse{Size: size}), "", nil).Once()
 
-	_, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	_, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{}, rest.VolumeSource{})
 
 	s.Require().NoError(err)
 }
@@ -220,7 +220,7 @@ func (s *ControllerTestSuite) TestCreateIdempotentWithOptions() {
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(existingVhdResponse), "", nil).Once()
 
 	// Only the options that are set are compared
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{LogicalSectorSize: 4096})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{LogicalSectorSize: 4096}, rest.VolumeSource{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(constants.ZeroUUID, actual.ID)
@@ -242,7 +242,7 @@ func (s *ControllerTestSuite) TestCreateWithDifferentOptionsWhenDiskExistsIsErro
 
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(existingVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{LogicalSectorSize: 4096})
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{LogicalSectorSize: 4096}, rest.VolumeSource{})
 	s.Require().Nil(actual)
 
 	targetErr := &rest.Error{}

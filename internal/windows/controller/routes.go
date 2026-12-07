@@ -31,6 +31,9 @@ func RegisterRoutes(router gin.IRoutes, s ControllerServer) {
 	router.GET("/healthz", s.HandleHealthCheck)
 	router.GET("/vms", s.HandleListVMs)
 	router.GET("/vm", s.HandleGetVM)
+	router.POST("/snapshot/:name/volume/:volid", s.HandleCreateSnapshot)
+	router.DELETE("/snapshot/:id", s.HandleDeleteSnapshot)
+	router.GET("/snapshots", s.HandleListSnapshots)
 }
 
 // @BasePath		/
@@ -41,16 +44,19 @@ func RegisterRoutes(router gin.IRoutes, s ControllerServer) {
 // @Param			blockSize			query	int		false	"Block size in bytes: a power of two from 1MiB to 256MiB"
 // @Param			logicalSectorSize	query	int		false	"Logical sector size in bytes: 512 or 4096"
 // @Param			physicalSectorSize	query	int		false	"Physical sector size in bytes: 512 or 4096"
+// @Param			sourceSnapshotId	query	string	false	"Restore this snapshot into the volume. Not with sourceVolumeId or the options."
+// @Param			sourceVolumeId		query	string	false	"Clone this volume. Not with sourceSnapshotId or the options."
 // @Schemes		http
-// @Description	Create a new VHD
+// @Description	Create a new VHD. A volume with a source is copied in the background: until the copy is done, the call returns code ABORTED, and is to be made again.
 // @Tags			Disks
 // @Accept			json
 // @Produce		json
 // @Success		201	{object}	rest.GetVolumeResponse
 // @Failure		400	{object}	rest.Error	"Invalid arguments"
 // @Failure		403	{object}	rest.Error	"Access denied"
+// @Failure		404	{object}	rest.Error	"Source not found"
 // @Failure		409	{object}	rest.Error
-// @Failure		500	{object}	rest.Error
+// @Failure		500	{object}	rest.Error	"Copy in progress (code ABORTED), or other errors"
 // @Router			/volume/{name}/size/{size} [post]
 func (s *controllerServer) HandleCreateVolume(ctx *gin.Context) {
 
@@ -79,14 +85,14 @@ func (s *controllerServer) HandleCreateVolume(ctx *gin.Context) {
 		return
 	}
 
-	options, err := rest.VolumeOptionsFromQuery(ctx.Request.URL.Query())
+	options, source, err := rest.ParseCreateVolumeQuery(ctx.Request.URL.Query())
 
 	if err != nil {
 		abortArgumentError(ctx, err)
 		return
 	}
 
-	resp, err := s.CreateVolume(name, sizeBytes, options)
+	resp, err := s.CreateVolume(name, sizeBytes, options, source)
 	processResponse(ctx, resp, http.StatusCreated, err)
 }
 
@@ -386,6 +392,105 @@ func (s *controllerServer) HandleGetVM(ctx *gin.Context) {
 
 	vm, err := s.GetVm(nodeId)
 	processResponse(ctx, vm, http.StatusOK, err)
+}
+
+// @BasePath		/
+// @Summary		Create a snapshot
+// @Param			X-Api-Key	header	string	true	"API Key"
+// @Param			name		path	string	true	"Snapshot name"
+// @Param			volid		path	string	true	"Source volume ID"
+// @Schemes		http
+// @Description	Starts a snapshot of a volume, or reports on the snapshot with that name. The copy runs in the background: readyToUse is false until it is done.
+// @Tags			Snapshots
+// @Accept			json
+// @Produce		json
+// @Success		201	{object}	rest.GetSnapshotResponse
+// @Failure		400	{object}	rest.Error	"Invalid arguments"
+// @Failure		403	{object}	rest.Error	"Access denied"
+// @Failure		404	{object}	rest.Error	"Source volume not found"
+// @Failure		409	{object}	rest.Error	"Snapshot exists with a different source volume"
+// @Failure		500	{object}	rest.Error
+// @Router			/snapshot/{name}/volume/{volid} [post]
+func (s *controllerServer) HandleCreateSnapshot(ctx *gin.Context) {
+
+	name, volId := ctx.Param("name"), ctx.Param("volid")
+
+	if !requireName(ctx, name, "snapshot name") || !requireUUID(ctx, volId, "volume ID") {
+		return
+	}
+
+	resp, err := s.CreateSnapshot(name, volId)
+	processResponse(ctx, resp, http.StatusCreated, err)
+}
+
+// @BasePath		/
+// @Summary		Delete a snapshot
+// @Param			X-Api-Key	header	string	true	"API Key"
+// @Param			id			path	string	true	"Snapshot ID"
+// @Schemes		http
+// @Description	Deletes a snapshot, stopping its copy if it is running
+// @Tags			Snapshots
+// @Accept			json
+// @Produce		json
+// @Success		204
+// @Failure		400	{object}	rest.Error	"Invalid arguments"
+// @Failure		403	{object}	rest.Error	"Access denied"
+// @Failure		500	{object}	rest.Error
+// @Router			/snapshot/{id} [delete]
+func (s *controllerServer) HandleDeleteSnapshot(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+
+	if !requireUUID(ctx, id, "snapshot ID") {
+		return
+	}
+
+	err := s.DeleteSnapshot(id)
+	processResponse(ctx, nil, http.StatusNoContent, err)
+}
+
+// @BasePath		/
+// @Summary		List snapshots
+// @Param			X-Api-Key		header	string	true	"API Key"
+// @Param			maxentries		query	int		false	"Maximum entries to return"
+// @Param			nexttoken		query	string	false	"Next token for pagination"
+// @Param			sourcevolumeid	query	string	false	"Only snapshots of this volume"
+// @Param			snapshotid		query	string	false	"Only the snapshot with this ID"
+// @Schemes		http
+// @Description	Lists snapshots, finished and being copied, sorted by ID
+// @Tags			Snapshots
+// @Accept			json
+// @Produce		json
+// @Success		200	{object}	rest.ListSnapshotsResponse
+// @Failure		400	{object}	rest.Error	"Invalid arguments"
+// @Failure		403	{object}	rest.Error	"Access denied"
+// @Failure		500	{object}	rest.Error	"Invalid token (code ABORTED), or other errors"
+// @Router			/snapshots [get]
+func (s *controllerServer) HandleListSnapshots(ctx *gin.Context) {
+
+	maxEntries := int64(0)
+
+	if v := ctx.Query("maxentries"); v != "" {
+		var err error
+
+		if maxEntries, err = strconv.ParseInt(v, 10, 32); err != nil || maxEntries < 0 {
+			abortInvalidArgument(ctx, fmt.Sprintf("invalid maxentries %q", v))
+			return
+		}
+	}
+
+	sourceVolumeID, snapshotID := ctx.Query("sourcevolumeid"), ctx.Query("snapshotid")
+
+	if sourceVolumeID != "" && !requireUUID(ctx, sourceVolumeID, "source volume ID") {
+		return
+	}
+
+	if snapshotID != "" && !requireUUID(ctx, snapshotID, "snapshot ID") {
+		return
+	}
+
+	resp, err := s.ListSnapshots(int32(maxEntries), ctx.Query("nexttoken"), sourceVolumeID, snapshotID)
+	processResponse(ctx, resp, http.StatusOK, err)
 }
 
 func processResponse(ctx *gin.Context, response any, okStatus int, err error) {

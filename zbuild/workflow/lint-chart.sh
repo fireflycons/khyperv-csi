@@ -46,22 +46,41 @@ expect_fail "controller.serviceUrl must be provided" --set controller.apiKey=x
 below_min=$(awk -F. '{ printf "%d.%d.0", $1, $2 - 1 }' <<< "$K8S_MIN_VERSION")
 expect_fail "incompatible with Kubernetes" "${required[@]}" --kube-version "$below_min"
 
+snapshot_api=snapshot.storage.k8s.io/v1
+# Schemas of CRDs, such as the VolumeSnapshotClass, which the Kubernetes
+# schemas don't include
+crd_schemas='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
 echo "== kubeconform"
-for ca in no yes; do
+# Without and with a CA certificate, and with the snapshot API, as a cluster
+# with the CRDs of external-snapshotter has.
+for variant in plain ca snapshots; do
     args=("${required[@]}")
-    if [[ "$ca" == yes ]]; then
-        args+=(--set controller.caCert=x)
-    fi
+    case "$variant" in
+    ca) args+=(--set controller.caCert=x) ;;
+    snapshots) args+=(--api-versions "$snapshot_api") ;;
+    esac
     # Render for each version, because the chart enables some features only
     # on newer clusters.
     for version in $K8S_VERSIONS; do
         helm template "${args[@]}" --kube-version "$version" "$chart" > "$work/rendered.yaml"
         # kubeconform passes on empty input, so make sure something was rendered.
         if ! grep -q '^kind:' "$work/rendered.yaml"; then
-            echo "FAIL: helm template rendered no resources (Kubernetes $version, caCert: $ca)" >&2
+            echo "FAIL: helm template rendered no resources (Kubernetes $version, $variant)" >&2
             exit 1
         fi
-        printf 'Kubernetes %s, caCert %s: ' "$version" "$ca"
-        "$KUBECONFORM" -strict -summary -kubernetes-version "$version" "$work/rendered.yaml"
+        # The snapshot resources need the snapshot API.
+        snapshot_kinds=$(grep -cE '^kind: VolumeSnapshotClass$|name: csi-snapshotter$' "$work/rendered.yaml" || true)
+        expected=0
+        if [[ "$variant" == snapshots ]]; then
+            expected=2
+        fi
+        if [[ "$snapshot_kinds" != "$expected" ]]; then
+            echo "FAIL: rendered $snapshot_kinds of the snapshot class and sidecar, expected $expected (Kubernetes $version, $variant)" >&2
+            exit 1
+        fi
+        printf 'Kubernetes %s, %s: ' "$version" "$variant"
+        "$KUBECONFORM" -strict -summary -kubernetes-version "$version" \
+            -schema-location default -schema-location "$crd_schemas" "$work/rendered.yaml"
     done
 done

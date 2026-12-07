@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"reflect"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc/codes"
 
@@ -88,6 +89,20 @@ func (s *ClientTestSuite) TestContract() {
 	vol := &rest.GetVolumeResponse{Name: contract.VolumeName, ID: contract.VolumeID, Size: contract.VolumeSize}
 	vm1 := &rest.GetVMResponse{Name: "node-1", ID: contract.NodeID, Path: `C:\ProgramData\Microsoft\Windows\Hyper-V`, Generation: 2}
 
+	snapshotTime, err := time.Parse(time.RFC3339Nano, contract.SnapshotTime)
+	s.Require().NoError(err)
+
+	snapshot := &rest.GetSnapshotResponse{
+		ID:             contract.SnapshotID,
+		Name:           contract.SnapshotName,
+		SourceVolumeID: contract.VolumeID,
+		Size:           contract.VolumeSize,
+		CreationTime:   snapshotTime,
+		ReadyToUse:     true,
+	}
+
+	copying := rest.NewError(codes.Aborted, "volume "+contract.VolumeName+" is being copied")
+
 	// Each case's client call, the response type the client decodes the body
 	// into, and the result the call must return.
 	calls := map[string]struct {
@@ -97,7 +112,7 @@ func (s *ClientTestSuite) TestContract() {
 	}{
 		contract.CreateVolume: {
 			call: func(ctx context.Context) (any, error) {
-				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{})
+				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{}, rest.VolumeSource{})
 			},
 			decodeAs: rest.GetVolumeResponse{},
 			want:     vol,
@@ -108,7 +123,7 @@ func (s *ClientTestSuite) TestContract() {
 					BlockSize:          constants.MiB,
 					LogicalSectorSize:  4096,
 					PhysicalSectorSize: 4096,
-				})
+				}, rest.VolumeSource{})
 			},
 			decodeAs: rest.GetVolumeResponse{},
 			want:     vol,
@@ -187,6 +202,50 @@ func (s *ClientTestSuite) TestContract() {
 			call:     func(ctx context.Context) (any, error) { return c.HealthCheck(ctx) },
 			decodeAs: rest.HealthyResponse{},
 			want:     &rest.HealthyResponse{Status: "ok"},
+		},
+		contract.CreateSnapshot: {
+			call: func(ctx context.Context) (any, error) {
+				return c.CreateSnapshot(ctx, contract.SnapshotName, contract.VolumeID)
+			},
+			decodeAs: rest.GetSnapshotResponse{},
+			want:     snapshot,
+		},
+		contract.DeleteSnapshot: {
+			call: func(ctx context.Context) (any, error) { return nil, c.DeleteSnapshot(ctx, contract.SnapshotID) },
+		},
+		contract.ListSnapshots: {
+			call: func(ctx context.Context) (any, error) {
+				return c.ListSnapshots(ctx, 2, "", contract.VolumeID, "")
+			},
+			decodeAs: rest.ListSnapshotsResponse{},
+			want: &rest.ListSnapshotsResponse{
+				Snapshots: []*rest.GetSnapshotResponse{
+					snapshot,
+					{
+						ID:             "c56a4180-65aa-42ec-a945-5fd21dec0538",
+						Name:           "snap-2",
+						SourceVolumeID: contract.VolumeID,
+						Size:           contract.ExpandedSize,
+						CreationTime:   time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
+						ReadyToUse:     true,
+					},
+				},
+				NextToken: "2",
+			},
+		},
+		contract.RestoreSnapshot: {
+			call: func(ctx context.Context) (any, error) {
+				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{}, rest.VolumeSource{SnapshotID: contract.SnapshotID})
+			},
+			decodeAs: rest.Error{},
+			want:     copying,
+		},
+		contract.CloneVolume: {
+			call: func(ctx context.Context) (any, error) {
+				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{}, rest.VolumeSource{VolumeID: contract.VolumeID})
+			},
+			decodeAs: rest.Error{},
+			want:     copying,
 		},
 	}
 
