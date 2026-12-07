@@ -52,13 +52,15 @@ for ca in no yes; do
     if [[ "$ca" == yes ]]; then
         args+=(--set controller.caCert=x)
     fi
-    helm template "${args[@]}" "$chart" > "$work/rendered.yaml"
-    # kubeconform passes on empty input, so make sure something was rendered.
-    if ! grep -q '^kind:' "$work/rendered.yaml"; then
-        echo "FAIL: helm template rendered no resources (caCert: $ca)" >&2
-        exit 1
-    fi
+    # Render for each version, because the chart enables some features only
+    # on newer clusters.
     for version in $K8S_VERSIONS; do
+        helm template "${args[@]}" --kube-version "$version" "$chart" > "$work/rendered.yaml"
+        # kubeconform passes on empty input, so make sure something was rendered.
+        if ! grep -q '^kind:' "$work/rendered.yaml"; then
+            echo "FAIL: helm template rendered no resources (Kubernetes $version, caCert: $ca)" >&2
+            exit 1
+        fi
         printf 'Kubernetes %s, caCert %s: ' "$version" "$ca"
         "$KUBECONFORM" -strict -summary -kubernetes-version "$version" "$work/rendered.yaml"
     done

@@ -11,7 +11,12 @@ This code is based on the [Digital Ocean](https://github.com/digitalocean/csi-di
 
 ## Plugin Capabilities
 
-The following capabilities of the [CSI Specification](https://github.com/container-storage-interface/spec/blob/master/spec.md) are supported. Topology constraints do not apply since the VMs and virtual disks all reside on a single Hyper-V server.
+The following capabilities of the [CSI Specification](https://github.com/container-storage-interface/spec/blob/master/spec.md) are supported.
+
+### Plugin
+
+* `CONTROLLER_SERVICE`
+* `VOLUME_ACCESSIBILITY_CONSTRAINTS` - one topology segment per Hyper-V host, with the key `hyperv.csi.fireflycons.io/host`. All the VMs and disks are on one host, so every volume is accessible from every node. The segment lets Kubernetes track the host's free space.
 
 ### Controller
 
@@ -20,6 +25,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 * `LIST_VOLUMES`
 * `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`
 * `LIST_VOLUMES_PUBLISHED_NODES`
+* `GET_CAPACITY` - with storage capacity tracking on Kubernetes 1.24 or later. The scheduler doesn't place a pod on a node whose host lacks the space for its new volumes.
 
 ### Node
 
@@ -37,7 +43,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 ## Requirements
 
 * A Windows machine running Hyper-V server on which you have a cluster running on Linux VMs
-* Kubernetes 1.20 or later, which is the oldest version the bundled CSI sidecars support. The chart is validated against 1.20, 1.35 and 1.37.
+* Kubernetes 1.20 or later, which is the oldest version the bundled CSI sidecars support. The chart is validated against 1.20, 1.35 and 1.37. Storage capacity tracking needs 1.24 or later; the chart turns it off on older clusters.
 * The Linux VMs must have at least one virtual SCSI adapter attached. This is where the PVs will be mounted.
 * The Linux VMs must support the Hyper-V Data Exchange (KVP) service. If you've used AWS, this provides the same sort of information as the AWS metadata service `169.254.169.254`. You can verify this by checking the following at each node VM's terminal:
     * Directory `/var/lib/hyperv` exists.
@@ -103,6 +109,18 @@ See also [full command line documentation](./docs/khypervprovider.exe/).
 The controller pod runs as an unprivileged user (65534) with a read-only root filesystem, and all its containers drop every capability. The node plugin container is privileged, as CSI node plugins must be: it formats block devices under `/dev` and mounts them into pod volumes on the host. The node-driver-registrar runs as root without capabilities, because it creates its socket in the kubelet's root-owned plugin registry.
 
 See also [full command line documentation](./docs/hyperv-csi-plugin/).
+
+The chart's StorageClasses use `volumeBindingMode: WaitForFirstConsumer`, so the scheduler can check free space before a volume is created. A new PVC stays `Pending` until a pod that uses it is scheduled.
+
+### Upgrading from 0.2 or earlier
+
+Earlier charts created the StorageClasses with `Immediate` binding, and Kubernetes doesn't allow a StorageClass's binding mode to be changed. Delete them before upgrading, or `helm upgrade` fails:
+
+```sh
+kubectl delete storageclass hv-block-storage hv-block-storage-retain hv-block-storage-xfs hv-block-storage-xfs-retain
+```
+
+Deleting a StorageClass doesn't affect the PVCs and PVs that were created from it.
 
 ## StorageClass Parameters
 

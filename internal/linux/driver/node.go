@@ -323,8 +323,9 @@ func (d *Driver) NodeGetCapabilities(ctx context.Context, req *csi.NodeGetCapabi
 func (d *Driver) NodeGetInfo(ctx context.Context, req *csi.NodeGetInfoRequest) (*csi.NodeGetInfoResponse, error) {
 	d.log.WithField("method", "node_get_info").Info("node get info called")
 	return &csi.NodeGetInfoResponse{
-		NodeId:            d.hostID(),
-		MaxVolumesPerNode: int64(d.volumeLimit), //nolint:gosec // conversions are OK here
+		NodeId:             d.hostID(),
+		MaxVolumesPerNode:  int64(d.volumeLimit), //nolint:gosec // conversions are OK here
+		AccessibleTopology: d.topology(),
 	}, nil
 }
 

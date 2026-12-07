@@ -49,6 +49,10 @@ const (
 	// system for the canonical, official name of this plugin
 	DefaultDriverName = "hyperv.csi.fireflycons.io"
 
+	// TopologyKeyHost is the topology key whose value is the name of the
+	// Hyper-V host. Volumes are accessible from every VM on the same host.
+	TopologyKeyHost = "hyperv.csi.fireflycons.io/host"
+
 	defaultVolumesPageSize = 50
 )
 
@@ -72,6 +76,9 @@ type Driver struct {
 
 	// vmId is the cached value retrieved from the KVP metadata service
 	vmId string
+
+	// hostName is the Hyper-V host's name, retrieved from the KVP metadata service
+	hostName string
 
 	// publishInfoVolumeName is used to pass the volume name from
 	// `ControllerPublishVolume` to `NodeStageVolume or `NodePublishVolume`
@@ -171,9 +178,16 @@ func NewDriver(p *NewDriverParams) (*Driver, error) {
 		return nil, fmt.Errorf("cannot retrieve VM ID from Hyper-V KVP metadata service: %w", err)
 	}
 
+	hostName, err := md.Find(kvp.HOST_NAME_KEY)
+	if err != nil {
+		log.WithError(err).Error("cannot retrieve host name from Hyper-V KVP metadata service")
+		return nil, fmt.Errorf("cannot retrieve host name from Hyper-V KVP metadata service: %w", err)
+	}
+
 	logEntry := log.WithFields(logrus.Fields{
-		"vm_name": vmName,
-		"vm_id":   vmId,
+		"vm_name":   vmName,
+		"vm_id":     vmId,
+		"host_name": hostName,
 	})
 
 	hyperVClient, err := hyperv.NewClient(p.URL, &http.Client{}, p.ApiKey, logEntry)
@@ -186,6 +200,7 @@ func NewDriver(p *NewDriverParams) (*Driver, error) {
 		name:                   driverName,
 		vmName:                 vmName,
 		vmId:                   vmId,
+		hostName:               hostName,
 		publishInfoVolumeName:  driverName + "/volume-name",
 		endpoint:               p.Endpoint,
 		debugAddr:              p.DebugAddr,

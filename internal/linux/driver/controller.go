@@ -82,6 +82,10 @@ func (d *Driver) CreateVolume(ctx context.Context, req *csi.CreateVolumeRequest)
 		return nil, status.Errorf(codes.InvalidArgument, "invalid StorageClass parameters: %v", err)
 	}
 
+	if !d.canSatisfy(req.AccessibilityRequirements) {
+		return nil, status.Errorf(codes.ResourceExhausted, "volumes can only be created on Hyper-V host %q, which is not in the requisite topology", d.hostName)
+	}
+
 	volumeName := req.Name
 
 	log := d.log.WithFields(logrus.Fields{
@@ -106,8 +110,9 @@ func (d *Driver) CreateVolume(ctx context.Context, req *csi.CreateVolumeRequest)
 
 	resp := &csi.CreateVolumeResponse{
 		Volume: &csi.Volume{
-			VolumeId:      vol.ID,
-			CapacityBytes: vol.Size,
+			VolumeId:           vol.ID,
+			CapacityBytes:      vol.Size,
+			AccessibleTopology: []*csi.Topology{d.topology()},
 		},
 	}
 
@@ -372,6 +377,12 @@ func (d *Driver) GetCapacity(ctx context.Context, req *csi.GetCapacityRequest) (
 	})
 	log.Info("get capacity called")
 
+	// The store is on this driver's host, so no other host has any capacity
+	if req.AccessibleTopology != nil && !d.isOnThisHost(req.AccessibleTopology) {
+		log.WithField("topology", req.AccessibleTopology.Segments).Info("no capacity in another host's topology")
+		return &csi.GetCapacityResponse{}, nil
+	}
+
 	capResp, err := d.hypervClient.GetCapacity(ctx)
 
 	if err != nil {
@@ -383,10 +394,13 @@ func (d *Driver) GetCapacity(ctx context.Context, req *csi.GetCapacityRequest) (
 
 	log.WithField("available_capacity_bytes", p.Sprintf("%d", capResp.AvailableCapacity)).Info("capacity retrieved")
 
+	// The spec does not allow a maximum volume size larger than the available
+	// capacity. The scheduler checks a volume's size against this maximum
+	// when it is set, so it must shrink as the store fills.
 	return &csi.GetCapacityResponse{
 		AvailableCapacity: capResp.AvailableCapacity,
 		MaximumVolumeSize: &wrapperspb.Int64Value{
-			Value: constants.MaximumVolumeSizeInBytes,
+			Value: min(constants.MaximumVolumeSizeInBytes, capResp.AvailableCapacity),
 		},
 		MinimumVolumeSize: &wrapperspb.Int64Value{
 			Value: capResp.MinimumVolumeSize,
@@ -416,6 +430,7 @@ func (d *Driver) ControllerGetCapabilities(ctx context.Context, req *csi.Control
 		// csi.ControllerServiceCapability_RPC_LIST_SNAPSHOTS,
 		csi.ControllerServiceCapability_RPC_EXPAND_VOLUME,
 		csi.ControllerServiceCapability_RPC_LIST_VOLUMES_PUBLISHED_NODES,
+		csi.ControllerServiceCapability_RPC_GET_CAPACITY,
 	} {
 		caps = append(caps, newCap(cap))
 	}

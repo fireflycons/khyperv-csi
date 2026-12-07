@@ -12,6 +12,9 @@ import (
 const (
 	VM_NAME_KEY = "VirtualMachineName"
 	VM_ID_KEY   = "VirtualMachineId"
+
+	// HOST_NAME_KEY is the name of the Hyper-V host running the VM
+	HOST_NAME_KEY = "HostName"
 )
 
 const (

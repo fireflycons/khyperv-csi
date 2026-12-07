@@ -7,6 +7,11 @@ metadata:
 spec:
   attachRequired: true
   podInfoOnMount: true
+{{- if include "chart.storageCapacity" . }}
+  # The scheduler checks free space against the CSIStorageCapacity objects
+  # that the provisioner publishes
+  storageCapacity: true
+{{- end }}
 
 ---
 
@@ -20,6 +25,8 @@ metadata:
     storageclass.kubernetes.io/is-default-class: "true"
 provisioner: {{ .Values.driverName }}
 allowVolumeExpansion: true
+# Provision when a pod is scheduled, so the scheduler can check capacity first
+volumeBindingMode: WaitForFirstConsumer
 
 ---
 
@@ -32,6 +39,8 @@ metadata:
 provisioner: {{ .Values.driverName }}
 reclaimPolicy: Retain
 allowVolumeExpansion: true
+# Provision when a pod is scheduled, so the scheduler can check capacity first
+volumeBindingMode: WaitForFirstConsumer
 
 ---
 
@@ -45,6 +54,8 @@ provisioner: {{ .Values.driverName }}
 parameters:
   csi.storage.k8s.io/fstype: xfs
 allowVolumeExpansion: true
+# Provision when a pod is scheduled, so the scheduler can check capacity first
+volumeBindingMode: WaitForFirstConsumer
 
 ---
 
@@ -59,3 +70,5 @@ parameters:
   csi.storage.k8s.io/fstype: xfs
 reclaimPolicy: Retain
 allowVolumeExpansion: true
+# Provision when a pod is scheduled, so the scheduler can check capacity first
+volumeBindingMode: WaitForFirstConsumer

@@ -71,3 +71,11 @@ readOnlyRootFilesystem: true
 capabilities:
   drop: ["ALL"]
 {{- end }}
+
+{{/*
+"true" when the cluster serves CSIStorageCapacity as storage.k8s.io/v1 (Kubernetes 1.24),
+which the provisioner needs to publish capacity. Empty otherwise.
+*/}}
+{{- define "chart.storageCapacity" -}}
+{{- if semverCompare ">=1.24.0-0" .Capabilities.KubeVersion.Version }}true{{ end }}
+{{- end }}
