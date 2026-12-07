@@ -1,18 +1,27 @@
 definitions:
   models.GetVHDResponse:
     properties:
+      BlockSize:
+        description: Block size of a dynamic disk, in bytes
+        type: integer
       DiskIdentifier:
         description: UUID identifier of the disk
         type: string
       Host:
         description: UUID of the host to which the disk is attached, if it is attached.
         type: string
+      LogicalSectorSize:
+        description: Logical sector size, in bytes
+        type: integer
       Name:
         description: Name of the disk
         type: string
       Path:
         description: Path to the disk file
         type: string
+      PhysicalSectorSize:
+        description: Physical sector size, in bytes
+        type: integer
       Size:
         description: Size in bytes of the disk
         type: integer
@@ -29,7 +38,6 @@ definitions:
   rest.ExpandVolumeResponse:
     properties:
       capacityBytes:
-        format: int64
         type: integer
       nodeExpansionRequired:
         type: boolean
@@ -41,13 +49,11 @@ definitions:
           AvailableCapacity is the available space in bytes
           on the disk where the PV Store resides for creating
           new persistent volumes.
-        format: int64
         type: integer
       minimumVolumeSize:
         description: |-
           MinimumVolumeSize is the minimum size of a volume that can be provisioned.
           Requests for smaller volumes will result in a volume of this size being provisioned.
-        format: int64
         type: integer
     type: object
   rest.GetVMResponse:
@@ -447,6 +453,18 @@ paths:
         name: name
         required: true
         type: string
+      - description: 'Block size in bytes: a power of two from 1MiB to 256MiB'
+        in: query
+        name: blockSize
+        type: integer
+      - description: 'Logical sector size in bytes: 512 or 4096'
+        in: query
+        name: logicalSectorSize
+        type: integer
+      - description: 'Physical sector size in bytes: 512 or 4096'
+        in: query
+        name: physicalSectorSize
+        type: integer
       produces:
       - application/json
       responses:

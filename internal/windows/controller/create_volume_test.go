@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/grpc/codes"
@@ -39,7 +40,7 @@ func (s *ControllerTestSuite) TestCreate() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(newVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size)
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -69,7 +70,7 @@ func (s *ControllerTestSuite) TestCreateUnderMinSize() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(newVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size)
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -98,7 +99,7 @@ func (s *ControllerTestSuite) TestCreateIdempotent() {
 
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(existingVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size)
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -115,7 +116,7 @@ func (s *ControllerTestSuite) TestCreateResourceExhausted() {
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
 	s.shell.EXPECT().Execute(mock.Anything).Return("", "RESOURCE_EXHAUSTED : Insufficient storage", errors.New("exit status 1")).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size)
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
 	s.Require().Nil(actual)
 
 	targetErr := &rest.Error{}
@@ -140,7 +141,108 @@ func (s *ControllerTestSuite) TestCreateWithDifferentSizeWhenDiskExistsIsError()
 
 	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(exitingVhdResponse), "", nil).Once()
 
-	actual, err := s.server.CreateVolume("pv1", size)
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+	s.Require().Nil(actual)
+
+	targetErr := &rest.Error{}
+	s.Require().ErrorAs(err, &targetErr)
+	s.Require().Equal(codes.AlreadyExists, targetErr.Code)
+}
+
+func (s *ControllerTestSuite) TestCreateWithOptions() {
+
+	const (
+		size   = 10 * constants.MiB
+		diskId = constants.ZeroUUID
+	)
+
+	options := rest.VolumeOptions{
+		BlockSize:          constants.MiB,
+		LogicalSectorSize:  4096,
+		PhysicalSectorSize: 4096,
+	}
+
+	newVhdResponse := &models.GetVHDResponse{
+		Path:               fmt.Sprintf("C:\\Temp\\pv1;%s.vhdx", constants.ZeroUUID),
+		Name:               "pv1",
+		Size:               size,
+		DiskIdentifier:     diskId,
+		BlockSize:          options.BlockSize,
+		LogicalSectorSize:  options.LogicalSectorSize,
+		PhysicalSectorSize: options.PhysicalSectorSize,
+	}
+
+	passesOptions := mock.MatchedBy(func(cmd string) bool {
+		return strings.Contains(cmd, "New-PVDisk") &&
+			strings.Contains(cmd, "-BlockSizeBytes 1048576") &&
+			strings.Contains(cmd, "-LogicalSectorSizeBytes 4096") &&
+			strings.Contains(cmd, "-PhysicalSectorSizeBytes 4096")
+	})
+
+	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
+	s.shell.EXPECT().Execute(passesOptions).Return(s.JSON(newVhdResponse), "", nil).Once()
+
+	actual, err := s.server.CreateVolume("pv1", size, options)
+
+	s.Require().NoError(err)
+	s.Require().Equal(diskId, actual.ID)
+}
+
+func (s *ControllerTestSuite) TestCreateWithoutOptionsPassesNone() {
+
+	const size = 10 * constants.MiB
+
+	passesNoOptions := mock.MatchedBy(func(cmd string) bool {
+		return strings.Contains(cmd, "New-PVDisk") && !strings.Contains(cmd, "SizeBytes")
+	})
+
+	s.shell.EXPECT().Execute(mock.Anything).Return("", "NOT_FOUND : ", os.ErrNotExist).Once()
+	s.shell.EXPECT().Execute(passesNoOptions).Return(s.JSON(&models.GetVHDResponse{Size: size}), "", nil).Once()
+
+	_, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{})
+
+	s.Require().NoError(err)
+}
+
+func (s *ControllerTestSuite) TestCreateIdempotentWithOptions() {
+
+	const size = 10 * constants.MiB
+
+	existingVhdResponse := &models.GetVHDResponse{
+		Name:               "pv1",
+		Size:               size,
+		DiskIdentifier:     constants.ZeroUUID,
+		BlockSize:          32 * constants.MiB,
+		LogicalSectorSize:  4096,
+		PhysicalSectorSize: 4096,
+	}
+
+	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(existingVhdResponse), "", nil).Once()
+
+	// Only the options that are set are compared
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{LogicalSectorSize: 4096})
+
+	s.Require().NoError(err)
+	s.Require().Equal(constants.ZeroUUID, actual.ID)
+	s.Require().True(s.logBuffer.ContainsMessage(messages.CONTROLLER_VOLUME_ALREADY_CREATED))
+}
+
+func (s *ControllerTestSuite) TestCreateWithDifferentOptionsWhenDiskExistsIsError() {
+
+	const size = 10 * constants.MiB
+
+	existingVhdResponse := &models.GetVHDResponse{
+		Name:               "pv1",
+		Size:               size,
+		DiskIdentifier:     constants.ZeroUUID,
+		BlockSize:          32 * constants.MiB,
+		LogicalSectorSize:  512,
+		PhysicalSectorSize: 4096,
+	}
+
+	s.shell.EXPECT().Execute(mock.Anything).Return(s.JSON(existingVhdResponse), "", nil).Once()
+
+	actual, err := s.server.CreateVolume("pv1", size, rest.VolumeOptions{LogicalSectorSize: 4096})
 	s.Require().Nil(actual)
 
 	targetErr := &rest.Error{}

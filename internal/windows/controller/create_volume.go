@@ -14,17 +14,19 @@ import (
 	"google.golang.org/grpc/codes"
 
 	"github.com/fireflycons/hypervcsi/internal/common"
+	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
 )
 
-func (s *controllerServer) CreateVolume(name string, size int64) (*rest.GetVolumeResponse, error) {
+func (s *controllerServer) CreateVolume(name string, size int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error) {
 
 	log := s.log.WithFields(logrus.Fields{
-		"volume_name":  name,
-		"storage_size": common.FormatBytes(size),
-		"method":       "create_volume",
+		"volume_name":    name,
+		"storage_size":   common.FormatBytes(size),
+		"volume_options": options,
+		"method":         "create_volume",
 	})
 	log.Info(messages.CONTROLLER_CREATE_VOLUME)
 
@@ -46,6 +48,11 @@ func (s *controllerServer) CreateVolume(name string, size int64) (*rest.GetVolum
 			return nil, rest.NewError(codes.AlreadyExists, fmt.Sprintf("invalid option requested size: %d", size))
 		}
 
+		if !optionsMatch(vol, options) {
+			log.Error(messages.CONTROLLER_VOLUME_EXISTS)
+			return nil, rest.NewError(codes.AlreadyExists, fmt.Sprintf("volume exists with different options: %+v", options))
+		}
+
 		log.Info(messages.CONTROLLER_VOLUME_ALREADY_CREATED)
 
 		return &rest.GetVolumeResponse{
@@ -60,6 +67,7 @@ func (s *controllerServer) CreateVolume(name string, size int64) (*rest.GetVolum
 		name,
 		s.PVStore,
 		size,
+		options,
 	)
 
 	if err != nil {
@@ -83,4 +91,17 @@ func (s *controllerServer) CreateVolume(name string, size int64) (*rest.GetVolum
 	log.WithField("response", resp).Info(messages.CONTROLLER_VOLUME_CREATED)
 
 	return resp, nil
+}
+
+// optionsMatch reports whether the disk has every option that is set.
+// An option that is not set matches any value.
+func optionsMatch(vol *models.GetVHDResponse, options rest.VolumeOptions) bool {
+
+	matches := func(want, have int64) bool {
+		return want == 0 || want == have
+	}
+
+	return matches(options.BlockSize, vol.BlockSize) &&
+		matches(options.LogicalSectorSize, vol.LogicalSectorSize) &&
+		matches(options.PhysicalSectorSize, vol.PhysicalSectorSize)
 }

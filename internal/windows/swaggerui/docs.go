@@ -530,6 +530,24 @@ const docTemplate = `{
                         "name": "name",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Block size in bytes: a power of two from 1MiB to 256MiB",
+                        "name": "blockSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Logical sector size in bytes: 512 or 4096",
+                        "name": "logicalSectorSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Physical sector size in bytes: 512 or 4096",
+                        "name": "physicalSectorSize",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -633,6 +651,10 @@ const docTemplate = `{
         "models.GetVHDResponse": {
             "type": "object",
             "properties": {
+                "BlockSize": {
+                    "description": "Block size of a dynamic disk, in bytes",
+                    "type": "integer"
+                },
                 "DiskIdentifier": {
                     "description": "UUID identifier of the disk",
                     "type": "string"
@@ -641,6 +663,10 @@ const docTemplate = `{
                     "description": "UUID of the host to which the disk is attached, if it is attached.",
                     "type": "string"
                 },
+                "LogicalSectorSize": {
+                    "description": "Logical sector size, in bytes",
+                    "type": "integer"
+                },
                 "Name": {
                     "description": "Name of the disk",
                     "type": "string"
@@ -648,6 +674,10 @@ const docTemplate = `{
                 "Path": {
                     "description": "Path to the disk file",
                     "type": "string"
+                },
+                "PhysicalSectorSize": {
+                    "description": "Physical sector size, in bytes",
+                    "type": "integer"
                 },
                 "Size": {
                     "description": "Size in bytes of the disk",
@@ -672,8 +702,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "capacityBytes": {
-                    "type": "integer",
-                    "format": "int64"
+                    "type": "integer"
                 },
                 "nodeExpansionRequired": {
                     "type": "boolean"
@@ -685,13 +714,11 @@ const docTemplate = `{
             "properties": {
                 "availableCapacity": {
                     "description": "AvailableCapacity is the available space in bytes\non the disk where the PV Store resides for creating\nnew persistent volumes.",
-                    "type": "integer",
-                    "format": "int64"
+                    "type": "integer"
                 },
                 "minimumVolumeSize": {
                     "description": "MinimumVolumeSize is the minimum size of a volume that can be provisioned.\nRequests for smaller volumes will result in a volume of this size being provisioned.",
-                    "type": "integer",
-                    "format": "int64"
+                    "type": "integer"
                 }
             }
         },

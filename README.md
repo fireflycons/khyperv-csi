@@ -103,3 +103,29 @@ See also [full command line documentation](./docs/khypervprovider.exe/).
 The controller pod runs as an unprivileged user (65534) with a read-only root filesystem, and all its containers drop every capability. The node plugin container is privileged, as CSI node plugins must be: it formats block devices under `/dev` and mounts them into pod volumes on the host. The node-driver-registrar runs as root without capabilities, because it creates its socket in the kubelet's root-owned plugin registry.
 
 See also [full command line documentation](./docs/hyperv-csi-plugin/).
+
+## StorageClass Parameters
+
+The chart's StorageClasses create dynamic VHDX disks with Hyper-V's defaults. To create disks with other properties, make a StorageClass with any of these parameters:
+
+| Parameter            | Values                                  | Hyper-V default |
+|----------------------|-----------------------------------------|-----------------|
+| `blockSize`          | A power of two from `1Mi` to `256Mi`    | `32Mi`          |
+| `logicalSectorSize`  | `512` or `4096`                         | `512`           |
+| `physicalSectorSize` | `512` or `4096`                         | `4096`          |
+
+* Sizes are in bytes, optionally with a `Ki` or `Mi` suffix.
+* `logicalSectorSize` cannot be larger than `physicalSectorSize`.
+* An unknown parameter, or a value out of range, leaves the PVC Pending with an `InvalidArgument` event.
+
+```yaml
+kind: StorageClass
+apiVersion: storage.k8s.io/v1
+metadata:
+  name: hv-block-storage-4k
+provisioner: hyperv.csi.fireflycons.io
+parameters:
+  logicalSectorSize: "4096"
+  blockSize: 1Mi
+allowVolumeExpansion: true
+```

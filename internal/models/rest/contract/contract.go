@@ -56,6 +56,7 @@ type Case struct {
 // Case names.
 const (
 	CreateVolume     = "create volume"
+	CreateVolumeOpts = "create volume with options"
 	GetVolume        = "get volume"
 	GetVolumeMissing = "get missing volume"
 	DeleteVolume     = "delete volume"
@@ -69,10 +70,14 @@ const (
 	HealthCheck      = "health check"
 )
 
+// getVolumeFixture is the response body of the cases that return one volume.
+const getVolumeFixture = "get_volume.json"
+
 // Cases lists one example call per endpoint, plus an error response.
 var Cases = []Case{
-	{CreateVolume, http.MethodPost, "/volume/" + VolumeName + "/size/" + strconv.FormatInt(VolumeSize, 10), http.StatusCreated, "get_volume.json"},
-	{GetVolume, http.MethodGet, "/volume/" + VolumeID, http.StatusOK, "get_volume.json"},
+	{CreateVolume, http.MethodPost, "/volume/" + VolumeName + "/size/" + strconv.FormatInt(VolumeSize, 10), http.StatusCreated, getVolumeFixture},
+	{CreateVolumeOpts, http.MethodPost, "/volume/" + VolumeName + "/size/" + strconv.FormatInt(VolumeSize, 10) + "?blockSize=1048576&logicalSectorSize=4096&physicalSectorSize=4096", http.StatusCreated, getVolumeFixture},
+	{GetVolume, http.MethodGet, "/volume/" + VolumeID, http.StatusOK, getVolumeFixture},
 	{GetVolumeMissing, http.MethodGet, "/volume/" + MissingVolumeName, http.StatusNotFound, "error_not_found.json"},
 	{DeleteVolume, http.MethodDelete, "/volume/" + VolumeID, http.StatusNoContent, ""},
 	{ExpandVolume, http.MethodPut, "/volume/" + VolumeID + "/size/" + strconv.FormatInt(ExpandedSize, 10), http.StatusOK, "expand_volume.json"},

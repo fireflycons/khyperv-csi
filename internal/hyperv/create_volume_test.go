@@ -36,7 +36,7 @@ func (s *ClientTestSuite) TestCreateVolume() {
 		nil,
 	)
 
-	actual, err := s.client.CreateVolume(context.Background(), "test", size)
+	actual, err := s.client.CreateVolume(context.Background(), "test", size, rest.VolumeOptions{})
 
 	s.Require().NoError(err)
 	s.Require().Equal(expected, actual)
@@ -44,7 +44,7 @@ func (s *ClientTestSuite) TestCreateVolume() {
 
 func (s *ClientTestSuite) TestCreateVolumeNegativeSizeIsError() {
 
-	_, err := s.client.CreateVolume(context.Background(), "test", -1)
+	_, err := s.client.CreateVolume(context.Background(), "test", -1, rest.VolumeOptions{})
 	s.Require().Error(err)
 	s.Require().ErrorIs(err, errNegativeValue)
 }

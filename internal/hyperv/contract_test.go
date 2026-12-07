@@ -97,7 +97,18 @@ func (s *ClientTestSuite) TestContract() {
 	}{
 		contract.CreateVolume: {
 			call: func(ctx context.Context) (any, error) {
-				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize)
+				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{})
+			},
+			decodeAs: rest.GetVolumeResponse{},
+			want:     vol,
+		},
+		contract.CreateVolumeOpts: {
+			call: func(ctx context.Context) (any, error) {
+				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{
+					BlockSize:          constants.MiB,
+					LogicalSectorSize:  4096,
+					PhysicalSectorSize: 4096,
+				})
 			},
 			decodeAs: rest.GetVolumeResponse{},
 			want:     vol,

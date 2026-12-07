@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 
 	"github.com/coreos/go-semver/semver"
 	"github.com/stretchr/testify/mock"
@@ -56,7 +57,15 @@ func (s *ControllerTestSuite) TestContract() {
 	shellCalls := map[string][]func(){
 		// The disk does not exist yet, then New-PVDisk creates it.
 		contract.CreateVolume: {notFound, ok(disk)},
-		contract.GetVolume:    {ok(disk)},
+		// As above, with the options passed to New-PVDisk.
+		contract.CreateVolumeOpts: {notFound, func() {
+			s.shell.EXPECT().Execute(mock.MatchedBy(func(cmd string) bool {
+				return strings.Contains(cmd, "-BlockSizeBytes 1048576") &&
+					strings.Contains(cmd, "-LogicalSectorSizeBytes 4096") &&
+					strings.Contains(cmd, "-PhysicalSectorSizeBytes 4096")
+			})).Return(s.JSON(disk), "", nil).Once()
+		}},
+		contract.GetVolume: {ok(disk)},
 		// Not found by ID, then not found by name.
 		contract.GetVolumeMissing: {notFound, notFound},
 		contract.DeleteVolume:     {empty},

@@ -28,8 +28,8 @@ const (
 
 type Client interface {
 
-	// CreateVolume creates a new VHD with the given name and size
-	CreateVolume(ctx context.Context, name string, sizeBytes int64) (*rest.GetVolumeResponse, error)
+	// CreateVolume creates a new VHD with the given name, size and options
+	CreateVolume(ctx context.Context, name string, sizeBytes int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error)
 
 	// DeleteVolume deletes a VHD with the given ID
 	DeleteVolume(ctx context.Context, volumeId string) error
@@ -91,15 +91,16 @@ func NewClient(baseURL string, httpClient httpClient, apiKey string, logger *log
 
 var errNegativeValue = errors.New("argument value cannot be negative")
 
-// CreateVolume creates a new VHD with the given name and size
-func (c client) CreateVolume(ctx context.Context, name string, sizeBytes int64) (*rest.GetVolumeResponse, error) {
+// CreateVolume creates a new VHD with the given name, size and options
+func (c client) CreateVolume(ctx context.Context, name string, sizeBytes int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error) {
 
 	if sizeBytes < 0 {
 		return nil, errNegativeValue
 	}
 
 	target := c.addr.ResolveReference(&url.URL{
-		Path: "volume/" + name + "/size/" + strconv.FormatInt(sizeBytes, 10),
+		Path:     "volume/" + name + "/size/" + strconv.FormatInt(sizeBytes, 10),
+		RawQuery: options.Query().Encode(),
 	})
 
 	return apiCall[*rest.GetVolumeResponse](ctx, c, "create volume", target, "POST")

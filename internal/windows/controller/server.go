@@ -23,7 +23,7 @@ type ControllerServer interface {
 	/*
 		API methods
 	*/
-	CreateVolume(name string, size int64) (*rest.GetVolumeResponse, error)
+	CreateVolume(name string, size int64, options rest.VolumeOptions) (*rest.GetVolumeResponse, error)
 	DeleteVolume(volId string) error
 	GetCapacity() (*rest.GetCapacityResponse, error)
 	ListVolumes(maxEntries int32, nextToken string) (*rest.ListVolumesResponse, error)

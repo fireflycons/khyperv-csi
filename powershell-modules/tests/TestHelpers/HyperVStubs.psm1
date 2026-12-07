@@ -88,7 +88,10 @@ function New-VHD {
         [Parameter(Position = 0)]
         [string[]]$Path,
         [uint64]$SizeBytes,
-        [switch]$Dynamic
+        [switch]$Dynamic,
+        [uint32]$BlockSizeBytes,
+        [uint32]$LogicalSectorSizeBytes,
+        [uint32]$PhysicalSectorSizeBytes
     )
     Write-StubError 'New-VHD'
 }
