@@ -117,6 +117,20 @@ spec:
             - "--csi-address={{ $sock }}"
             - "--default-fstype=ext4"
             - "--v=5"
+{{- if include "chart.storageCapacity" . }}
+            # Publish CSIStorageCapacity objects, owned by this StatefulSet
+            - "--enable-capacity"
+            - "--capacity-ownerref-level=1"
+          env:
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+{{- end }}
           imagePullPolicy: "IfNotPresent"
           securityContext:
             {{- include "chart.restrictedContainerSecurityContext" . | nindent 12 }}

@@ -2,7 +2,7 @@
 
 How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
+The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. The tests have since been renumbered: test 3 (topology and capacity) is new. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
 
 ## Open items
 
@@ -85,7 +85,7 @@ helm upgrade hyperv ./chart --install --create-namespace --namespace hyperv-csi-
 
 On Windows, give `--set-file` a path with forward slashes: Helm reads backslashes as escapes.
 
-The chart creates the StorageClasses `hv-block-storage`, `hv-block-storage-retain`, `hv-block-storage-xfs` and `hv-block-storage-xfs-retain`. It marks `hv-block-storage` as the cluster's default.
+The chart creates the StorageClasses `hv-block-storage`, `hv-block-storage-retain`, `hv-block-storage-xfs` and `hv-block-storage-xfs-retain`. It marks `hv-block-storage` as the cluster's default. They use `WaitForFirstConsumer` binding, so a PVC stays `Pending` until a pod uses it. When upgrading a release from before that change, delete the four StorageClasses first (see Installation in the README).
 
 ## Tests
 
@@ -103,21 +103,26 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
    - Injection must be refused with 400 and have no effect. A server core host has no Calculator, so use a command that leaves a marker: `curl.exe -X POST -H "X-Api-Key: $key" "$url/volume/%24(New-Item%20D:%5Cpvstore%5Cpwned)/size/1"`, then check that the file doesn't exist. Also try a quote and a backtick in a volume name, and a non-UUID volume or node ID.
    - `$url/healthz` and the Swagger UI (`$url/`) work without a key.
    - An out-of-range `nexttoken` on `/volumes` returns HTTP 500 with gRPC code 10 (`ABORTED`) in the body. That is intended: the client uses the code in the body.
-3. **Provision and mount.**
-   - Create a PVC on `hv-block-storage-xfs`, and a pod that mounts it.
+3. **Topology and capacity.**
+   - `kubectl get csinode <node> -o yaml` lists `hyperv.csi.fireflycons.io/host` under the driver's `topologyKeys`, and every node has that label, set to the Hyper-V host's name.
+   - `kubectl get csistoragecapacities -n hyperv-csi-plugin` shows one object per StorageClass. Its capacity matches `$url/capacity`, and its `maximumVolumeSize` is no larger.
+   - A PVC larger than the free space, with a pod that uses it: the pod stays `Pending` with a "did not have enough free storage" event, and the controller log shows no CreateVolume call.
+4. **Provision and mount.**
+   - Create a PVC on `hv-block-storage-xfs`, and a pod that mounts it. The PVC stays `Pending` until the pod is scheduled.
+   - The PV's `nodeAffinity` requires `hyperv.csi.fireflycons.io/host` to be the Hyper-V host.
    - In the pod, `df -T` must show xfs on `/dev/disk/by-id/scsi-3<wwn>`.
    - A VHDX named `<pv name>;<DiskIdentifier>.vhdx` must appear in the PV store, attached to the pod's node VM.
    - `$url/volumes` lists it, with `Host` set to that VM's ID.
-4. **Expand, then clean up.**
+5. **Expand, then clean up.**
    - Increase the PVC's size. The VHDX grows at once, and the filesystem in the running pod grows within about a minute (kubelet's sync interval).
    - Delete the pod, then the PVC. The VolumeAttachment must go, and so must the VHDX (with a non-retain class). If the PVC is deleted straight after the pod, the provisioner logs "still attached to node" and retries until the detach is done, which can take a minute.
    - With a retain class, the PV is left `Released` and the VHDX is kept, detached.
-5. **A node VM or disk disappears while a volume is attached.** Unpublishing a volume from a missing VM or disk must succeed, so that the VolumeAttachment is cleaned up rather than stuck. Deleting a node VM is destructive, so test it through the REST API, with a volume attached to one node:
+6. **A node VM or disk disappears while a volume is attached.** Unpublishing a volume from a missing VM or disk must succeed, so that the VolumeAttachment is cleaned up rather than stuck. Deleting a node VM is destructive, so test it through the REST API, with a volume attached to one node:
    - `DELETE $url/attachment/<random UUID>/volume/<volume ID>` → 204.
    - `PUT $url/attachment/<another node's VM ID>/volume/<volume ID>` → 412 `FAILED_PRECONDITION`, "Disk is attached to another VM".
    - `DELETE` from a node that doesn't hold the volume → 204, and the volume stays attached to its own node.
    - For a missing disk, a VolumeAttachment left over from an earlier install, whose disk no longer exists, is detached when the driver starts.
-6. **Service restart and outage.**
+7. **Service restart and outage.**
    - `Restart-Service khypervprovider` is too quick for the controller's readiness probe to notice.
-   - Stop the service for over 90 seconds. The controller's readiness goes false after about 80 seconds (3 failures, 30 seconds apart), and the pod is not restarted. Start the service: readiness recovers within about 30 seconds, and a new PVC provisions.
-7. **Optional: CSI spec compliance.** Run `csi-sanity` against the controller's socket.
+   - Stop the service for over 90 seconds. The controller's readiness goes false after about 80 seconds (3 failures, 30 seconds apart), and the pod is not restarted. Start the service: readiness recovers within about 30 seconds, and a new PVC provisions for a new pod.
+8. **Optional: CSI spec compliance.** Run `csi-sanity` against the controller's socket.

@@ -77,6 +77,7 @@ func TestDriverSuite(t *testing.T) {
 	driver := &Driver{
 		name:     DefaultDriverName,
 		endpoint: endpoint,
+		hostName: "test-host",
 		hostID: func() string {
 			i := vmIdx % numVms
 			vmIdx++

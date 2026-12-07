@@ -35,8 +35,9 @@ func (s *driverTestSuite) newTestDriver(p *NewDriverParams) *Driver {
 	p.URL = "http://localhost:8080/"
 	p.LogLevel = logrus.ErrorLevel
 	p.Metadata = staticMetadata{
-		kvp.VM_NAME_KEY: "node-1",
-		kvp.VM_ID_KEY:   "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+		kvp.VM_NAME_KEY:   "node-1",
+		kvp.VM_ID_KEY:     "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+		kvp.HOST_NAME_KEY: "hv-host-1.example.com",
 	}
 
 	d, err := NewDriver(p)
@@ -76,4 +77,29 @@ func (s *driverTestSuite) TestNodeGetInfoReportsVolumeLimit() {
 	s.Require().NoError(err)
 	s.Require().Equal(int64(64), resp.MaxVolumesPerNode)
 	s.Require().Equal("7c9e6679-7425-40de-944b-e07fc1f90ae7", resp.NodeId)
+}
+
+func (s *driverTestSuite) TestNodeGetInfoReportsHostTopology() {
+
+	d := s.newTestDriver(&NewDriverParams{})
+
+	resp, err := d.NodeGetInfo(context.Background(), &csi.NodeGetInfoRequest{})
+
+	s.Require().NoError(err)
+	s.Require().Equal(map[string]string{TopologyKeyHost: "hv-host-1.example.com"}, resp.AccessibleTopology.Segments)
+}
+
+func (s *driverTestSuite) TestNewDriverRequiresHostName() {
+
+	_, err := NewDriver(&NewDriverParams{
+		Endpoint: "unix:///tmp/test.sock",
+		URL:      "http://localhost:8080/",
+		LogLevel: logrus.ErrorLevel,
+		Metadata: staticMetadata{
+			kvp.VM_NAME_KEY: "node-1",
+			kvp.VM_ID_KEY:   "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+		},
+	})
+
+	s.Require().ErrorContains(err, "host name")
 }

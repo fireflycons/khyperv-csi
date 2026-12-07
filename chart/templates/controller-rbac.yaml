@@ -60,6 +60,45 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 
 ---
+{{- if include "chart.storageCapacity" . }}
+
+# The provisioner publishes CSIStorageCapacity objects in its own namespace,
+# and reads its pod to find the StatefulSet that owns them
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-hv-provisioner-capacity-role
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csistoragecapacities"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+
+---
+
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-hv-provisioner-capacity-binding
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: csi-hv-controller-sa
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: csi-hv-provisioner-capacity-role
+  apiGroup: rbac.authorization.k8s.io
+
+---
+{{- end }}
 # Attacher must be able to work with PVs, nodes and VolumeAttachments
 kind: ClusterRole
 apiVersion: rbac.authorization.k8s.io/v1
