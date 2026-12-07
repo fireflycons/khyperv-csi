@@ -201,17 +201,13 @@ func (d *Driver) ControllerPublishVolume(ctx context.Context, req *csi.Controlle
 		return nil, status.Error(codes.InvalidArgument, "ControllerPublishVolume Volume capability must be provided")
 	}
 
-	if req.Readonly {
-		// TODO we should return codes.InvalidArgument, but the CSI
-		// test fails, because according to the CSI Spec, this flag cannot be
-		// changed on the same volume. However we don't use this flag at all,
-		// as there are no `readonly` attachable volumes.
-		return nil, status.Error(codes.AlreadyExists, "read only Volumes are not supported")
-	}
-
+	// Hyper-V can't attach a VHDX read-only, so a read-only volume is
+	// attached as usual. The node mounts it read-only: kubelet passes the same
+	// flag to NodePublishVolume.
 	log := d.log.WithFields(logrus.Fields{
 		"volume_id": req.VolumeId,
 		"node_id":   req.NodeId,
+		"readonly":  req.Readonly,
 		"method":    "controller_publish_volume",
 	})
 	log.Info("controller publish volume called")

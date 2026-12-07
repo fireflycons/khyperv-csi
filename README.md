@@ -35,6 +35,12 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 * `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`
 * `GET_VOLUME_STATS`
 
+### Access modes
+
+* `ReadWriteOnce` and `ReadWriteOncePod`. A volume is a VHDX attached to one VM, so only pods on one node can use it at a time.
+* `ReadOnlyMany` and `ReadWriteMany` are not supported.
+* A volume can be mounted read-only, with `readOnly: true` on the pod's `persistentVolumeClaim` volume, or `spec.csi.readOnly: true` on the PV. Hyper-V can't attach a VHDX read-only, so the disk is still attached to the VM read-write, and only the mount is read-only: root on the node could still write to the device.
+
 ## Security
 
 * This should not be considered a production ready solution. It is intended for use by dev/test clusters running on a single Hyper-V server.

@@ -5,6 +5,9 @@ package driver
 import (
 	"errors"
 	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/mock"
@@ -175,4 +178,86 @@ func (s *driverTestSuite) Test_formatArgs() {
 			s.Equal(tt.want, got)
 		})
 	}
+}
+
+// fakeCommands replaces runCommand for the test, records each command line,
+// and fails the commands that fail returns true for.
+func (s *driverTestSuite) fakeCommands(fail func(cmd string) bool) *[]string {
+
+	var ran []string
+	saved := runCommand
+
+	runCommand = func(cmd string, args ...string) ([]byte, error) {
+		line := strings.Join(append([]string{cmd}, args...), " ")
+		ran = append(ran, line)
+
+		if fail != nil && fail(line) {
+			return []byte("failed"), errors.New("exit status 32")
+		}
+
+		return nil, nil
+	}
+
+	s.T().Cleanup(func() { runCommand = saved })
+
+	return &ran
+}
+
+func testMounter() *mounter {
+	logger := logrus.New()
+	logger.Out = io.Discard
+	return &mounter{log: logger.WithField("test", true)}
+}
+
+func (s *driverTestSuite) TestMountReadOnlyBindIsRemounted() {
+
+	for name, fsType := range map[string]string{"filesystem": "ext4", "block": ""} {
+		s.Run(name, func() {
+			ran := s.fakeCommands(nil)
+			target := filepath.Join(s.T().TempDir(), "target")
+
+			err := testMounter().Mount("/staging", target, fsType, "bind", "ro")
+
+			s.Require().NoError(err)
+
+			first := "mount -o bind /staging " + target
+			if fsType != "" {
+				first = "mount -t ext4 -o bind /staging " + target
+			}
+
+			s.Require().Equal([]string{first, "mount -o remount,bind,ro " + target}, *ran)
+		})
+	}
+}
+
+func (s *driverTestSuite) TestMountWritableBindIsNotRemounted() {
+
+	ran := s.fakeCommands(nil)
+	target := filepath.Join(s.T().TempDir(), "target")
+
+	s.Require().NoError(testMounter().Mount("/staging", target, "ext4", "bind"))
+
+	s.Require().Equal([]string{"mount -t ext4 -o bind /staging " + target}, *ran)
+}
+
+func (s *driverTestSuite) TestMountReadOnlyNotBindIsLeftToMount() {
+
+	// mount makes a mount read-only itself when it isn't a bind
+	ran := s.fakeCommands(nil)
+	target := filepath.Join(s.T().TempDir(), "target")
+
+	s.Require().NoError(testMounter().Mount("/dev/sdb", target, "ext4", "ro"))
+
+	s.Require().Equal([]string{"mount -t ext4 -o ro /dev/sdb " + target}, *ran)
+}
+
+func (s *driverTestSuite) TestMountReadOnlyBindUnmountsIfRemountFails() {
+
+	ran := s.fakeCommands(func(line string) bool { return strings.Contains(line, "remount") })
+	target := filepath.Join(s.T().TempDir(), "target")
+
+	err := testMounter().Mount("/staging", target, "ext4", "bind", "ro")
+
+	s.Require().ErrorContains(err, "remounting read-only failed")
+	s.Require().Equal("umount "+target, (*ran)[len(*ran)-1], "a writable bind must not be left")
 }

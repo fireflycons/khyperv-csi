@@ -28,6 +28,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -240,6 +241,15 @@ func (m *mounter) Mount(source, target, fsType string, opts ...string) error {
 		opts = append(opts, "nouuid")
 	}
 
+	// The kernel ignores ro when it makes a bind mount, and busybox mount,
+	// unlike util-linux, doesn't remount the bind read-only afterwards. So
+	// mount the bind writable, then remount it read-only.
+	readOnlyBind := slices.Contains(opts, "bind") && slices.Contains(opts, "ro")
+
+	if readOnlyBind {
+		opts = slices.DeleteFunc(slices.Clone(opts), func(o string) bool { return o == "ro" })
+	}
+
 	if len(opts) > 0 {
 		mountArgs = append(mountArgs, "-o", strings.Join(opts, ","))
 	}
@@ -257,7 +267,37 @@ func (m *mounter) Mount(source, target, fsType string, opts ...string) error {
 			err, mountCmd, strings.Join(mountArgs, " "), string(out))
 	}
 
+	if readOnlyBind {
+		return m.remountReadOnly(target)
+	}
+
 	return nil
+}
+
+// remountReadOnly makes a bind mount read-only. If it can't, it unmounts the
+// target, so that a read-only publish never leaves a writable mount.
+func (m *mounter) remountReadOnly(target string) error {
+
+	args := []string{"-o", "remount,bind,ro", target}
+
+	m.log.WithFields(logrus.Fields{
+		"cmd":  "mount",
+		"args": args,
+	}).Info("remounting the bind mount read-only")
+
+	out, err := runCommand("mount", args...)
+
+	if err == nil {
+		return nil
+	}
+
+	err = fmt.Errorf("remounting read-only failed: %w output: %q", err, string(out))
+
+	if uout, uerr := runCommand("umount", target); uerr != nil {
+		return fmt.Errorf("%w; unmounting the writable bind failed too: %w output: %q", err, uerr, string(uout))
+	}
+
+	return err
 }
 
 func (m *mounter) Unmount(target string) error {
@@ -449,7 +489,7 @@ func (*mounter) IsBlockDevice(devicePath string) (bool, error) {
 	return (stat.Mode & unix.S_IFMT) == unix.S_IFBLK, nil
 }
 
-func runCommand(cmd string, args ...string) ([]byte, error) {
-	//nolint:noctx // no context is ok, for now
+// runCommand runs a command and returns its combined output. Tests replace it.
+var runCommand = func(cmd string, args ...string) ([]byte, error) {
 	return exec.Command(cmd, args...).CombinedOutput()
 }

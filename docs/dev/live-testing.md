@@ -116,6 +116,8 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
    - In the pod, `df -T` must show xfs on `/dev/disk/by-id/scsi-3<wwn>`.
    - A VHDX named `<pv name>;<DiskIdentifier>.vhdx` must appear in the PV store, attached to the pod's node VM.
    - `$url/volumes` lists it, with `Host` set to that VM's ID.
+   - **Read-only.** Mount the PVC in a pod with `persistentVolumeClaim.readOnly: true`. The pod can't write to it, and on the node, the driver's mount under `/var/lib/kubelet/pods/<pod uid>/volumes/kubernetes.io~csi/<pv name>/mount` is `ro` in `/proc/mounts` (check from the node plugin container: the pod's own mount is `ro` either way, because kubelet makes it so).
+   - **Read-only PV.** Make a static PV with `spec.csi.readOnly: true` for an existing volume (`volumeHandle` is its DiskIdentifier, `driver` is `hyperv.csi.fireflycons.io`, plus the same `nodeAffinity` as a dynamic PV), and a PVC bound to it by `volumeName`. A pod using it starts, the attach succeeds, and the driver's mount is `ro`.
 5. **Expand, then clean up.**
    - Increase the PVC's size. The VHDX grows at once, and the filesystem in the running pod grows within about a minute (kubelet's sync interval).
    - Delete the pod, then the PVC. The VolumeAttachment must go, and so must the VHDX (with a non-retain class). If the PVC is deleted straight after the pod, the provisioner logs "still attached to node" and retries until the detach is done, which can take a minute.
