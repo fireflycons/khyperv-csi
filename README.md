@@ -31,7 +31,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 * `CREATE_DELETE_VOLUME`
 * `PUBLISH_UNPUBLISH_VOLUME`
 * `LIST_VOLUMES`
-* `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`
+* `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`, except for [fixed disks](#fixed-disks), which can't be expanded
 * `LIST_VOLUMES_PUBLISHED_NODES`
 * `GET_CAPACITY` - with storage capacity tracking on Kubernetes 1.24 or later. The scheduler doesn't place a pod on a node whose host lacks the space for its new volumes.
 * `CREATE_DELETE_SNAPSHOT` and `LIST_SNAPSHOTS` - see [Snapshots, Restore and Clone](#snapshots-restore-and-clone)
