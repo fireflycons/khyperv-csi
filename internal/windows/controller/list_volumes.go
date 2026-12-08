@@ -21,7 +21,7 @@ func (s *controllerServer) ListVolumes(maxEntries int32, nextToken string) (*res
 		"method":             "list_volumes",
 	})
 
-	log.Info(messages.CONTROLLER_LIST_VOLUMES)
+	log.Debug(messages.CONTROLLER_LIST_VOLUMES)
 
 	disks, err := vhd.List(s.runner, s.PVStore, maxEntries, nextToken)
 
@@ -39,7 +39,7 @@ func (s *controllerServer) ListVolumes(maxEntries int32, nextToken string) (*res
 		resp.Volumes = append(resp.Volumes, &disks.VHDs[i])
 	}
 
-	log.Info(messages.CONTROLLER_VOLUMES_LISTED)
+	log.Debug(messages.CONTROLLER_VOLUMES_LISTED)
 
 	return resp, nil
 }

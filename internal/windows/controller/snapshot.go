@@ -106,7 +106,7 @@ func (s *controllerServer) CreateSnapshot(name, sourceVolumeID string) (*rest.Ge
 		"method":           "create_snapshot",
 	})
 
-	log.Info(messages.CONTROLLER_CREATE_SNAPSHOT)
+	log.Debug(messages.CONTROLLER_CREATE_SNAPSHOT)
 
 	s.copyMu.Lock()
 	defer s.copyMu.Unlock()
@@ -126,7 +126,7 @@ func (s *controllerServer) CreateSnapshot(name, sourceVolumeID string) (*rest.Ge
 		status, known := s.copies.Status(job.id)
 
 		if known && status.State == filecopy.Running {
-			log.WithField("copied_bytes", status.Copied).Info(messages.CONTROLLER_SNAPSHOT_COPYING)
+			log.WithField("copied_bytes", status.Copied).Debug(messages.CONTROLLER_SNAPSHOT_COPYING)
 			return job.response(false), nil
 		}
 
@@ -158,7 +158,7 @@ func (s *controllerServer) CreateSnapshot(name, sourceVolumeID string) (*rest.Ge
 			return nil, alreadyExists()
 		}
 
-		log.Info(messages.CONTROLLER_SNAPSHOT_READY)
+		log.Debug(messages.CONTROLLER_SNAPSHOT_READY)
 		return snapshotResponse(&done[0]), nil
 	}
 
@@ -226,7 +226,7 @@ func (s *controllerServer) DeleteSnapshot(id string) error {
 		"method":      "delete_snapshot",
 	})
 
-	log.Info(messages.CONTROLLER_DELETE_SNAPSHOT)
+	log.Debug(messages.CONTROLLER_DELETE_SNAPSHOT)
 
 	s.copyMu.Lock()
 	defer s.copyMu.Unlock()
@@ -267,7 +267,7 @@ func (s *controllerServer) ListSnapshots(maxEntries int32, nextToken, sourceVolu
 		"method":             "list_snapshots",
 	})
 
-	log.Info(messages.CONTROLLER_LIST_SNAPSHOTS)
+	log.Debug(messages.CONTROLLER_LIST_SNAPSHOTS)
 
 	s.copyMu.Lock()
 	defer s.copyMu.Unlock()
@@ -315,7 +315,7 @@ func (s *controllerServer) ListSnapshots(maxEntries int32, nextToken, sourceVolu
 		return nil, s.processError(err, log, messages.CONTROLLER_LIST_SNAPSHOTS_FAILED)
 	}
 
-	log.Info(messages.CONTROLLER_SNAPSHOTS_LISTED)
+	log.Debug(messages.CONTROLLER_SNAPSHOTS_LISTED)
 
 	return &rest.ListSnapshotsResponse{
 		Snapshots: page,

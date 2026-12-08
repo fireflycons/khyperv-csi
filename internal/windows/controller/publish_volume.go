@@ -17,7 +17,7 @@ func (s *controllerServer) PublishVolume(volumeId, nodeId string) error {
 		"method":    "publish_volume",
 	})
 
-	log.Info(messages.CONTROLLER_PUBLISH_VOLUME)
+	log.Debug(messages.CONTROLLER_PUBLISH_VOLUME)
 
 	_, err := vhd.Attach(s.runner, s.PVStore, volumeId, nodeId)
 

@@ -20,7 +20,7 @@ func (s *controllerServer) ExpandVolume(volumeId string, size int64) (*rest.Expa
 		"new_size":  common.FormatBytes(size),
 		"method":    "expand_volume",
 	})
-	log.Info(messages.CONTROLLER_EXPAND_VOLUME)
+	log.Debug(messages.CONTROLLER_EXPAND_VOLUME)
 
 	origVol, err := vhd.GetByID(s.runner, s.PVStore, volumeId)
 

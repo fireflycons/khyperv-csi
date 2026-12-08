@@ -62,7 +62,7 @@ func (s *ControllerTestSuite) BeforeTest(suiteName, testName string) {
 		Out:          s.logBuffer,
 		Formatter:    new(logrus.TextFormatter),
 		Hooks:        make(logrus.LevelHooks),
-		Level:        logrus.InfoLevel,
+		Level:        logrus.DebugLevel,
 		ExitFunc:     os.Exit,
 		ReportCaller: false,
 	}
