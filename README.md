@@ -118,6 +118,7 @@ See also [full command line documentation](./docs/khypervprovider.exe/).
     | `.image.tag`             | No          | Default `.Chart.appVersion`                                        |
     | `.controller.resources`, `.node.resources`, `.sidecars.resources` | No | Requests and memory limits for the plugin and sidecar containers. No CPU limits are set |
     | `.controller.supportsSnapshot` | No | Default `true`. Install the snapshotter sidecar and the VolumeSnapshotClass `hv-snapshot`, if the cluster has the snapshot CRDs |
+    | `.defaultStorageClass` | No | Default `true`. Make `hv-block-storage` the cluster's default StorageClass. Set `false` if the cluster already has a default |
 
 The controller pod runs as an unprivileged user (65534) with a read-only root filesystem, and all its containers drop every capability. The node plugin container is privileged, as CSI node plugins must be: it formats block devices under `/dev` and mounts them into pod volumes on the host. The node-driver-registrar runs as root without capabilities, because it creates its socket in the kubelet's root-owned plugin registry.
 

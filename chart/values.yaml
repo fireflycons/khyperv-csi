@@ -4,6 +4,10 @@
 
 driverName: hyperv.csi.fireflycons.io
 
+# Make the StorageClass hv-block-storage the cluster's default, which PVCs
+# that name no class use. Set false if the cluster has another default.
+defaultStorageClass: true
+
 image:
   repository: fireflycons/hyperv-csi-plugin
   # This sets the pull policy for images.
