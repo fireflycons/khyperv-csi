@@ -462,10 +462,16 @@ func (d *Driver) NodeExpandVolume(ctx context.Context, req *csi.NodeExpandVolume
 		return nil, status.Errorf(codes.NotFound, "NodeExpandVolume device path for volume path %q not found", volumePath)
 	}
 
-	r := mountutil.NewResizeFs(utilexec.New())
 	log = log.WithFields(logrus.Fields{
 		"device_path": devicePath,
 	})
+
+	// The disk may not have been read since Hyper-V expanded it
+	if err := d.mounter.RescanDevice(devicePath); err != nil {
+		return nil, status.Errorf(codes.Internal, "NodeExpandVolume could not rescan device %q: %v", devicePath, err)
+	}
+
+	r := mountutil.NewResizeFs(utilexec.New())
 	log.Info("resizing volume")
 	if _, err := r.Resize(devicePath, volumePath); err != nil {
 		return nil, status.Errorf(codes.Internal, "NodeExpandVolume could not resize volume %q (%q):  %v", volumeID, req.GetVolumePath(), err)

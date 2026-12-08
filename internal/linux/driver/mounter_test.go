@@ -261,3 +261,45 @@ func (s *driverTestSuite) TestMountReadOnlyBindUnmountsIfRemountFails() {
 	s.Require().ErrorContains(err, "remounting read-only failed")
 	s.Require().Equal("umount "+target, (*ran)[len(*ran)-1], "a writable bind must not be left")
 }
+
+func (s *driverTestSuite) Test_mounter_RescanDevice() {
+
+	const device = "/dev/disk/by-id/scsi-360022480d8f8b853b238842c2cd44861"
+
+	tests := []struct {
+		name      string
+		linkErr   error
+		writeErr  error
+		errorMsg  string
+		wantWrite bool
+	}{
+		{name: "rescans the disk", wantWrite: true},
+		{name: "link not found", linkErr: errors.New("no such file"), errorMsg: "error evaluating the symbolic link"},
+		{name: "write fails", writeErr: errors.New("permission denied"), errorMsg: "error rescanning the device", wantWrite: true},
+	}
+
+	for _, test := range tests {
+		s.Run(test.name, func() {
+
+			av := NewMockAttachmentValidator(s.T())
+			av.EXPECT().evalSymlinks(device).Return("/dev/sdb", test.linkErr)
+
+			if test.wantWrite {
+				av.EXPECT().writeFile("/sys/class/block/sdb/device/rescan", []byte("1")).Return(test.writeErr)
+			}
+
+			m := &mounter{
+				log:                 logrus.NewEntry(logrus.New()),
+				attachmentValidator: av,
+			}
+
+			err := m.RescanDevice(device)
+
+			if test.errorMsg != "" {
+				s.Require().ErrorContains(err, test.errorMsg)
+			} else {
+				s.Require().NoError(err)
+			}
+		})
+	}
+}

@@ -4,6 +4,7 @@ package driver
 
 import (
 	"context"
+	"errors"
 	"io"
 	"path/filepath"
 	"testing"
@@ -36,6 +37,46 @@ func (s *driverTestSuite) TestNodeStageVolumeRequiresAccessType() {
 
 	s.Require().Equal(codes.InvalidArgument, status.Code(err))
 	s.Require().Contains(err.Error(), "access type")
+}
+
+func (s *driverTestSuite) TestNodeExpandVolumeRescansDevice() {
+
+	const volumePath = "/var/lib/kubelet/pods/x/volumes/kubernetes.io~csi/pv/mount"
+
+	newDriver := func(rescanErr error) (*Driver, *fakeMounter) {
+		logger := logrus.New()
+		logger.Out = io.Discard
+		fm := &fakeMounter{mounted: map[string]string{volumePath: "/dev/sda"}, rescanErr: rescanErr}
+		return &Driver{log: logger.WithField("test", true), mounter: fm}, fm
+	}
+
+	req := &csi.NodeExpandVolumeRequest{
+		VolumeId:   "53B8F8D8-38B2-4479-8CA5-842C2CD44861",
+		VolumePath: volumePath,
+		VolumeCapability: &csi.VolumeCapability{
+			AccessType: &csi.VolumeCapability_Mount{Mount: &csi.VolumeCapability_MountVolume{}},
+			AccessMode: supportedAccessMode,
+		},
+	}
+
+	s.Run("rescans the device", func() {
+		d, fm := newDriver(nil)
+
+		// What the resize does with no real device depends on the tools on
+		// the test machine, so only the rescan is checked
+		_, _ = d.NodeExpandVolume(context.Background(), req)
+
+		s.Require().Equal([]string{"/mnt/sda1"}, fm.rescanned)
+	})
+
+	s.Run("failed rescan stops the resize", func() {
+		d, _ := newDriver(errors.New("no such file"))
+
+		_, err := d.NodeExpandVolume(context.Background(), req)
+
+		s.Require().Equal(codes.Internal, status.Code(err))
+		s.Require().Contains(err.Error(), "could not rescan")
+	})
 }
 
 func TestHypervDiskByID(t *testing.T) {

@@ -67,9 +67,28 @@ func (*prodAttachmentValidator) evalSymlinks(path string) (string, error) {
 	return filepath.EvalSymlinks(path)
 }
 
+// writeFile writes to an existing file, such as a sysfs attribute, without
+// creating or truncating it.
+func (*prodAttachmentValidator) writeFile(name string, data []byte) error {
+	f, err := os.OpenFile(name, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+
+	_, err = f.Write(data)
+
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+
+	return err
+}
+
+// AttachmentValidator reads and writes the sysfs files of disk devices.
 type AttachmentValidator interface {
 	readFile(name string) ([]byte, error)
 	evalSymlinks(path string) (string, error)
+	writeFile(name string, data []byte) error
 }
 
 type findmntResponse struct {
@@ -124,6 +143,10 @@ type Mounter interface {
 
 	// IsBlockDevice checks whether the device at the path is a block device
 	IsBlockDevice(volumePath string) (bool, error)
+
+	// RescanDevice makes the kernel read the SCSI disk's size again, so that
+	// it sees a disk that Hyper-V has just expanded.
+	RescanDevice(device string) error
 }
 
 // TODO(arslan): this is Linux only for now. Refactor this into a package with
@@ -302,6 +325,28 @@ func (m *mounter) remountReadOnly(target string) error {
 
 func (m *mounter) Unmount(target string) error {
 	return mount.CleanupMountPoint(target, m.kMounter, true)
+}
+
+// RescanDevice makes the kernel read the SCSI disk's size again. Linux sees a
+// Hyper-V disk's new size only after the disk reports the change on its next
+// I/O, so an idle disk keeps its old size until it is rescanned.
+func (m *mounter) RescanDevice(device string) error {
+	out, err := m.attachmentValidator.evalSymlinks(device)
+	if err != nil {
+		return fmt.Errorf("error evaluating the symbolic link %q: %w", device, err)
+	}
+
+	_, deviceName := filepath.Split(out)
+	if deviceName == "" {
+		return fmt.Errorf("error device name is empty for path %s", out)
+	}
+
+	rescanPath := fmt.Sprintf("/sys/class/block/%s/device/rescan", deviceName)
+	if err := m.attachmentValidator.writeFile(rescanPath, []byte("1")); err != nil {
+		return fmt.Errorf("error rescanning the device %q: %w", rescanPath, err)
+	}
+
+	return nil
 }
 
 func (m *mounter) IsAttached(source string) error {
