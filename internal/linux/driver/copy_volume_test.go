@@ -126,7 +126,7 @@ func (s *driverTestSuite) TestCreateVolumeSmallerThanSource() {
 func (s *driverTestSuite) TestCreateVolumeReportsACopyInProgress() {
 
 	d, volID := newControllerTestDriver()
-	d.hypervClient.(*fakeClient).createVolumeErr = rest.NewError(codes.Aborted, "volume pvc-copy is being copied")
+	d.hypervClient.(*fakeClient).createVolumeErr = rest.NewError(codes.Aborted, "volume pvc-copy is being written in the background")
 
 	_, err := d.CreateVolume(context.Background(), copyRequest(volumeContentSource(volID)))
 

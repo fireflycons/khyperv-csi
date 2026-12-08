@@ -4,8 +4,10 @@ package controller
 
 import (
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
 
 	"github.com/fireflycons/hypervcsi/internal/common"
+	"github.com/fireflycons/hypervcsi/internal/models"
 	"github.com/fireflycons/hypervcsi/internal/models/rest"
 	"github.com/fireflycons/hypervcsi/internal/windows/messages"
 	"github.com/fireflycons/hypervcsi/internal/windows/vhd"
@@ -25,6 +27,16 @@ func (s *controllerServer) ExpandVolume(volumeId string, size int64) (*rest.Expa
 	if err != nil {
 		restErr := s.processError(err, log, messages.CONTROLLER_EXPAND_VOLUME_FAILED)
 		return nil, restErr
+	}
+
+	// Resize-VHD writes zeros over a fixed disk's new space, which on NTFS
+	// would hold up every other call for minutes
+	if origVol.VhdType == models.VhdTypeFixed && size > origVol.Size {
+		return nil, s.processError(
+			rest.NewError(codes.FailedPrecondition, "a fixed VHDX can't be expanded"),
+			log,
+			messages.CONTROLLER_EXPAND_VOLUME_FAILED,
+		)
 	}
 
 	vol, err := vhd.Resize(s.runner, s.PVStore, volumeId, size)

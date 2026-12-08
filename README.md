@@ -142,6 +142,7 @@ The chart's StorageClasses create dynamic VHDX disks with Hyper-V's defaults. To
 
 | Parameter            | Values                                  | Hyper-V default |
 |----------------------|-----------------------------------------|-----------------|
+| `vhdType`            | `dynamic` or `fixed`                    | `dynamic`       |
 | `blockSize`          | A power of two from `1Mi` to `256Mi`    | `32Mi`          |
 | `logicalSectorSize`  | `512` or `4096`                         | `512`           |
 | `physicalSectorSize` | `512` or `4096`                         | `4096`          |
@@ -149,6 +150,25 @@ The chart's StorageClasses create dynamic VHDX disks with Hyper-V's defaults. To
 * Sizes are in bytes, optionally with a `Ki` or `Mi` suffix.
 * `logicalSectorSize` cannot be larger than `physicalSectorSize`.
 * An unknown parameter, or a value out of range, leaves the PVC Pending with an `InvalidArgument` event.
+* `blockSize` applies only to dynamic disks.
+
+### Fixed disks
+
+A fixed VHDX takes its full size on the host from the start. On NTFS, Hyper-V writes zeros over the whole file when it creates one, at about 2 seconds a GB. The service does that in the background, so that other volumes aren't held up: the PVC stays `Pending`, and the provisioner logs `Aborted` and retries, until the disk is ready.
+
+A fixed volume can't be expanded, because Hyper-V would write zeros over the new space in the same way. Set `allowVolumeExpansion: false` on a fixed StorageClass; otherwise a resize fails with `FailedPrecondition`.
+
+```yaml
+kind: StorageClass
+apiVersion: storage.k8s.io/v1
+metadata:
+  name: hv-block-storage-fixed
+provisioner: hyperv.csi.fireflycons.io
+parameters:
+  vhdType: fixed
+allowVolumeExpansion: false
+volumeBindingMode: WaitForFirstConsumer
+```
 
 ```yaml
 kind: StorageClass

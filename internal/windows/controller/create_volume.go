@@ -31,11 +31,14 @@ func (s *controllerServer) CreateVolume(name string, size int64, options rest.Vo
 	})
 	log.Info(messages.CONTROLLER_CREATE_VOLUME)
 
-	if source.IsSet() {
+	// Copies and fixed disks are made in the background
+	background := source.IsSet() || options.Fixed
+
+	if background {
 		s.copyMu.Lock()
 		defer s.copyMu.Unlock()
 
-		// A copy that is running, or failed, is the answer. A finished one
+		// A job that is running, or failed, is the answer. A finished one
 		// is found by name below.
 		if err := s.volumeCopyStatus(name, log); err != nil {
 			return nil, err
@@ -78,6 +81,10 @@ func (s *controllerServer) CreateVolume(name string, size int64, options rest.Vo
 		return nil, s.startVolumeCopy(name, size, source, log)
 	}
 
+	if options.Fixed {
+		return nil, s.startFixedVolume(name, size, options, log)
+	}
+
 	vol, err = vhd.New(
 		s.runner,
 		name,
@@ -115,6 +122,10 @@ func optionsMatch(vol *models.GetVHDResponse, options rest.VolumeOptions) bool {
 
 	matches := func(want, have int64) bool {
 		return want == 0 || want == have
+	}
+
+	if options.Fixed && vol.VhdType != models.VhdTypeFixed {
+		return false
 	}
 
 	return matches(options.BlockSize, vol.BlockSize) &&

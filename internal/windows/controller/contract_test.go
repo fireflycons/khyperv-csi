@@ -3,6 +3,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -75,6 +76,14 @@ func (s *ControllerTestSuite) TestContract() {
 		return nil, errors.New("not copied in this test")
 	}
 
+	// The fixed disk isn't made in this test, so the job fails at once and
+	// makes no PowerShell calls after the response.
+	fixedOptions := make(chan rest.VolumeOptions, 1)
+	s.server.newFixedDisk = func(_ context.Context, _ string, _ int64, options rest.VolumeOptions) error {
+		fixedOptions <- options
+		return errors.New("not made in this test")
+	}
+
 	// Each copy case starts with no copy tracked under the volume's name.
 	newCopy := func() { s.server.volumeJobs = map[string]string{} }
 
@@ -145,6 +154,8 @@ func (s *ControllerTestSuite) TestContract() {
 			s.expectShadow("New-PVShadow", s.JSON(models.Shadow{ID: "{3F2504E0-4F89-11D3-9A0C-0305E82C3301}", Path: disk.Path}))
 			s.expectShadow("Remove-PVShadow", "")
 		}},
+		// The volume isn't found by name, and Confirm-PVCapacity finds room.
+		contract.CreateFixed: {newCopy, notFound, empty},
 	}
 
 	s.Require().Len(shellCalls, len(contract.Cases), "every contract case needs its shell calls here")
@@ -171,5 +182,12 @@ func (s *ControllerTestSuite) TestContract() {
 				s.Require().Empty(rec.Body.String())
 			}
 		})
+	}
+
+	select {
+	case options := <-fixedOptions:
+		s.Require().Equal(rest.VolumeOptions{Fixed: true, LogicalSectorSize: 4096}, options)
+	case <-time.After(5 * time.Second):
+		s.Fail("the fixed disk was not made")
 	}
 }

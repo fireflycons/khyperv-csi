@@ -116,6 +116,7 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
    - A VHDX named `<pv name>;<DiskIdentifier>.vhdx` must appear in the PV store, attached to the pod's node VM.
    - `$url/volumes` lists it, with `Host` set to that VM's ID.
    - **Read-only.** Mount the PVC in a pod with `persistentVolumeClaim.readOnly: true`. The pod can't write to it, and on the node, the driver's mount under `/var/lib/kubelet/pods/<pod uid>/volumes/kubernetes.io~csi/<pv name>/mount` is `ro` in `/proc/mounts` (check from the node plugin container: the pod's own mount is `ro` either way, because kubelet makes it so).
+   - **Fixed.** Make a StorageClass with `vhdType: fixed` (see StorageClass Parameters in the README), and a PVC of 20Gi on it with a pod. The PVC stays `Pending` for about 40 seconds while the disk is written in `.copyingolumes` (the provisioner logs `Aborted`), and `curl.exe -H "X-Api-Key: $key" "$url/volumes"` returns at once meanwhile. Then `Get-VHD` shows `VhdType Fixed` for the new VHDX. Increasing the PVC's size fails with `FailedPrecondition`.
    - A PV's `spec.csi.readOnly: true` is ignored: on Kubernetes 1.35 with external-attacher v4.8.1, ControllerPublishVolume got `Readonly=false` and NodePublishVolume a writable bind. Only the pod's `readOnly` makes a read-only mount.
 5. **Expand, then clean up.**
    - Increase the PVC's size. The VHDX grows at once, and the filesystem in the running pod grows within about a minute (kubelet's sync interval).

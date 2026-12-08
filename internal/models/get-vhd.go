@@ -1,5 +1,9 @@
 package models
 
+// VhdTypeFixed is the value of Get-VHD's VhdType for a fixed disk.
+// ConvertTo-Json writes the enum as a number.
+const VhdTypeFixed = 2
+
 type GetVHDResponse struct {
 	// Path to the disk file
 	Path string `json:"Path"`
@@ -15,6 +19,9 @@ type GetVHDResponse struct {
 
 	// UUID identifier of the disk
 	DiskIdentifier string `json:"DiskIdentifier"`
+
+	// Type of the disk, as Get-VHD's VhdType: VhdTypeFixed, or 3 for dynamic
+	VhdType int `json:"VhdType,omitempty"`
 
 	// Block size of a dynamic disk, in bytes
 	BlockSize int64 `json:"BlockSize,omitempty"`

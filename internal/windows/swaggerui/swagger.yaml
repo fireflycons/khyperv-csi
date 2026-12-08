@@ -29,6 +29,10 @@ definitions:
       Size:
         description: Size in bytes of the disk
         type: integer
+      VhdType:
+        description: 'Type of the disk, as Get-VHD''s VhdType: VhdTypeFixed, or 3
+          for dynamic'
+        type: integer
     type: object
   rest.Error:
     properties:
@@ -514,7 +518,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: Expand a VHD
+      description: Expand a VHD. A fixed VHDX can't be expanded.
       parameters:
       - description: API Key
         in: header
@@ -552,6 +556,10 @@ paths:
             $ref: '#/definitions/rest.Error'
         "409":
           description: Conflict
+          schema:
+            $ref: '#/definitions/rest.Error'
+        "412":
+          description: The VHDX is fixed
           schema:
             $ref: '#/definitions/rest.Error'
         "500":
@@ -611,8 +619,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: 'Create a new VHD. A volume with a source is copied in the background:
-        until the copy is done, the call returns code ABORTED, and is to be made again.'
+      description: 'Create a new VHD. A volume with a source is copied, and a fixed
+        volume is made, in the background: until it is done, the call returns code
+        ABORTED, and is to be made again.'
       parameters:
       - description: API Key
         in: header
@@ -629,7 +638,13 @@ paths:
         name: name
         required: true
         type: string
-      - description: 'Block size in bytes: a power of two from 1MiB to 256MiB'
+      - description: dynamic (the default) or fixed. A fixed VHDX is made in the background,
+          and can't be expanded.
+        in: query
+        name: vhdType
+        type: string
+      - description: 'Block size in bytes: a power of two from 1MiB to 256MiB. Dynamic
+          only.'
         in: query
         name: blockSize
         type: integer
@@ -674,7 +689,7 @@ paths:
           schema:
             $ref: '#/definitions/rest.Error'
         "500":
-          description: Copy in progress (code ABORTED), or other errors
+          description: Copy or fixed disk in progress (code ABORTED), or other errors
           schema:
             $ref: '#/definitions/rest.Error'
       summary: Create a new VHD
