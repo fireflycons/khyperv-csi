@@ -2,7 +2,7 @@
 
 How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. The tests have since been renumbered: test 3 (topology and capacity) and test 8 (snapshots, restore and clone) are new, and csi-sanity is now test 9. Test 8 passed on 2026-12-07 on the same host, with plugin image `0.2.0-dev4` and the service from the snapshot branch; tests 1 to 7 were not repeated. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
+The last full live test passed on 2026-12-08, on Hyper-V Server 2019 with only Windows PowerShell 5.1, with plugin image `0.2.0-dev9` and the service built from the `feat/fixed-vhd` branch (PR #18). All nine tests passed, except that test 6's check of a VolumeAttachment left over from an earlier install was not repeated, and csi-sanity's Node tests can't run (see test 9). The run found and fixed: fixed volumes failing because the service looked up the new disk with an empty PV store path; an idle volume's filesystem not growing after expansion until the node rescanned the disk; and three csi-sanity failures (DeleteVolume refusing a malformed ID, and ControllerPublishVolume reporting an unknown volume before a missing argument). Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
 
 ## Open items
 
@@ -140,4 +140,20 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
    - Kill the service during a copy (`Stop-Process -Force` on its process), so that it can't clean up, then start it. The event log reports the removal of the shadow copies left by the earlier run, `vssadmin list shadows` shows none, and the copy starts again.
    - Start a restore, kill the service during its copy, and delete the PVC while the service is down. The provisioner logs `Unavailable` and keeps calling CreateVolume. When the service is back, it removes the partial copy at startup ("removed copies left incomplete by an earlier run"), the copy runs again, and the provisioner deletes the finished volume: nothing is left in the PV store.
    - Delete the VolumeSnapshot: its file goes from `snapshots`. Delete the restored and cloned PVCs: their VHDXs go.
-9. **Optional: CSI spec compliance.** Run `csi-sanity` against the controller's socket.
+9. **Optional: CSI spec compliance.** Run `csi-sanity` in an ephemeral container in the controller pod: from any other pod, connecting to the controller's socket times out (cause unknown). Build it with `CGO_ENABLED=0 GOOS=linux go build` from `cmd/csi-sanity` of `github.com/kubernetes-csi/csi-test/v5`, at the version in `go.mod`. Write `sanity.json`:
+
+   ```json
+   {"securityContext":{"runAsUser":65534,"runAsGroup":65534,"runAsNonRoot":true,"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"volumeMounts":[{"name":"socket-dir","mountPath":"/csi-ctrl"}]}
+   ```
+
+   Then:
+
+   ```sh
+   kubectl -n hyperv-csi-plugin debug csi-hv-controller-0 --image=busybox:1.36 --container=sanity --profile=restricted --custom=sanity.json -- sleep 7200
+   kubectl -n hyperv-csi-plugin cp csi-sanity csi-hv-controller-0:/tmp/csi-sanity -c sanity
+   kubectl -n hyperv-csi-plugin exec csi-hv-controller-0 -c sanity -- /tmp/csi-sanity --csi.endpoint=unix:///csi-ctrl/csi.sock --csi.stagingdir=/tmp/stage --csi.mountdir=/tmp/mnt --ginkgo.skip="Node Service"
+   ```
+
+   - Expect 2 failures: creating a volume from a snapshot or from another volume returns `ABORTED` while the copy runs, by design. The clone is left in the PV store as `sanity-controller-vol-from-vol-*`, because csi-sanity never got its ID: delete it with `DELETE $url/volume/<DiskIdentifier>`.
+   - The Node tests are skipped: they need both sockets from one container. Tests 4 and 5 cover the Node service through kubelet.
+   - An ephemeral container can't be removed. It stays listed until the pod is recreated.
