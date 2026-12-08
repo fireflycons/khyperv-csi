@@ -249,6 +249,15 @@ endif
 test: $(TEST_TARGETS) ## Test components approriate for OS this runs on
 	@go test -timeout 1m -v ./...
 
+.PHONY: test-live
+test-live: ## (Windows) Run the live test suite against the installed service and chart: CRED=<clixml credential> [LABELS=<label filter>]; the cluster is the kubeconfig's
+ifeq ($(detected_OS),Windows)
+	go test -tags live -count=1 -timeout 2h -v ./test/live/ -args --cred "$(CRED)" --ginkgo.v $(if $(LABELS),--ginkgo.label-filter="$(LABELS)")
+else
+	@echo "test-live: runs only on Windows"
+	@exit 1
+endif
+
 
 .PHONY: test-powershell
 test-powershell: ## Lint (PSScriptAnalyzer) and test (Pester) the PowerShell module. Needs pwsh on Linux

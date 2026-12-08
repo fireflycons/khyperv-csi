@@ -1,6 +1,6 @@
 # Plan: a Ginkgo suite for the live tests
 
-This plan automates the live tests in [live-testing.md](live-testing.md) as a Ginkgo suite. The suite runs from a Windows workstation against an installed service and chart. Nothing here is built yet.
+This plan automates the live tests in [live-testing.md](live-testing.md) as a Ginkgo suite. The suite runs from a Windows workstation against an installed service and chart. The suite is built in `test/live`; run it with `make test-live`.
 
 ## Goal and scope
 

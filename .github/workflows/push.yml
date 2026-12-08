@@ -54,6 +54,11 @@ jobs:
         with:
           version: v2.15.0
 
+      # The live suite needs a real Hyper-V host, so CI only checks that it
+      # compiles.
+      - name: Vet the live test suite
+        run: GOOS=windows go vet -tags live ./test/live/...
+
       - name: Install Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
 
