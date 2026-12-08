@@ -31,6 +31,20 @@ func (s *VHDTestSuite) TestGet() {
 		s.Require().Equal(testDisk.DiskIdentifier, disk.DiskIdentifier)
 	})
 
+	s.Run("by Path", func() {
+		disk, err := GetByPath(s.runner, testDisk.Path)
+		s.Require().NoError(err)
+		s.Require().NotNil(disk)
+		s.Require().Equal(testDisk.DiskIdentifier, disk.DiskIdentifier)
+	})
+
+	s.Run("by Path not found", func() {
+		_, err := GetByPath(s.runner, s.pvStore+`\missing.vhdx`)
+		runnerError := &powershell.RunnerError{}
+		s.Require().ErrorAs(err, &runnerError)
+		s.Require().Equal(codes.NotFound, runnerError.Code)
+	})
+
 	s.Run("by Name not found", func() {
 		_, err := GetByName(s.runner, s.pvStore, "non-existent-disk")
 		runnerError := &powershell.RunnerError{}
