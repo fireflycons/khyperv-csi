@@ -101,7 +101,7 @@ func (s *ClientTestSuite) TestContract() {
 		ReadyToUse:     true,
 	}
 
-	copying := rest.NewError(codes.Aborted, "volume "+contract.VolumeName+" is being copied")
+	copying := rest.NewError(codes.Aborted, "volume "+contract.VolumeName+" is being written in the background")
 
 	// Each case's client call, the response type the client decodes the body
 	// into, and the result the call must return.
@@ -243,6 +243,13 @@ func (s *ClientTestSuite) TestContract() {
 		contract.CloneVolume: {
 			call: func(ctx context.Context) (any, error) {
 				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{}, rest.VolumeSource{VolumeID: contract.VolumeID})
+			},
+			decodeAs: rest.Error{},
+			want:     copying,
+		},
+		contract.CreateFixed: {
+			call: func(ctx context.Context) (any, error) {
+				return c.CreateVolume(ctx, contract.VolumeName, contract.VolumeSize, rest.VolumeOptions{Fixed: true, LogicalSectorSize: 4096}, rest.VolumeSource{})
 			},
 			decodeAs: rest.Error{},
 			want:     copying,

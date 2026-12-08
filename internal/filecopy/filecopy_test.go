@@ -273,3 +273,90 @@ func newBlockingReaderReleased(data []byte) *blockingReader {
 	close(b.release)
 	return b
 }
+
+func (s *FileCopyTestSuite) TestWriteMakesTheFile() {
+
+	dir := s.T().TempDir()
+	tmp := filepath.Join(dir, ".copying", "x.vhdx")
+	final := filepath.Join(dir, "final.vhdx")
+
+	m := newTestManager()
+	defer m.Close()
+
+	s.Require().NoError(m.Start(Job{
+		ID:    "w",
+		Write: func(_ context.Context, path string) error { return os.WriteFile(path, []byte("fixed"), 0o600) },
+		Tmp:   tmp,
+		After: toFinal(final),
+	}))
+
+	st := s.waitForState(m, "w", Done)
+	s.Require().Equal(final, st.Final)
+
+	data, err := os.ReadFile(final)
+	s.Require().NoError(err)
+	s.Require().Equal("fixed", string(data))
+	s.Require().NoFileExists(tmp)
+}
+
+func (s *FileCopyTestSuite) TestFailedWriteRemovesTheFile() {
+
+	dir := s.T().TempDir()
+	tmp := filepath.Join(dir, "x.vhdx")
+	failure := errors.New("New-VHD failed")
+
+	m := newTestManager()
+	defer m.Close()
+
+	s.Require().NoError(m.Start(Job{
+		ID: "w",
+		Write: func(_ context.Context, path string) error {
+			s.Require().NoError(os.WriteFile(path, []byte("partial"), 0o600))
+			return failure
+		},
+		Tmp:   tmp,
+		After: toFinal(filepath.Join(dir, "final.vhdx")),
+	}))
+
+	st := s.waitForState(m, "w", Failed)
+	s.Require().ErrorIs(st.Err, failure)
+	s.Require().NoFileExists(tmp)
+}
+
+func (s *FileCopyTestSuite) TestCancelStopsWrite() {
+
+	dir := s.T().TempDir()
+	started := make(chan struct{})
+
+	m := newTestManager()
+	defer m.Close()
+
+	s.Require().NoError(m.Start(Job{
+		ID: "w",
+		Write: func(ctx context.Context, _ string) error {
+			close(started)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+		Tmp:   filepath.Join(dir, "x.vhdx"),
+		After: toFinal(filepath.Join(dir, "final.vhdx")),
+	}))
+
+	<-started
+	m.Cancel("w")
+
+	_, known := m.Status("w")
+	s.Require().False(known)
+	s.Require().NoFileExists(filepath.Join(dir, "final.vhdx"))
+}
+
+func (s *FileCopyTestSuite) TestStartNeedsOneSource() {
+
+	m := newTestManager()
+	defer m.Close()
+
+	write := func(context.Context, string) error { return nil }
+
+	s.Require().ErrorIs(m.Start(Job{ID: "none", Tmp: "x", After: toFinal("y")}), ErrNoSource)
+	s.Require().ErrorIs(m.Start(Job{ID: "both", Open: FromFile("a"), Write: write, Tmp: "x", After: toFinal("y")}), ErrNoSource)
+}

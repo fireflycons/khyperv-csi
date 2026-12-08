@@ -1,6 +1,7 @@
 // Package filecopy copies files in background jobs, so that long copies
 // never hold up the caller. The service uses it to copy VHDX files for
-// snapshots, restores and clones.
+// snapshots, restores and clones, and to create fixed VHDX files, which takes
+// as long as a copy.
 package filecopy
 
 import (
@@ -53,6 +54,9 @@ var ErrExists = errors.New("job already exists")
 // ErrClosed is returned by Start after Close.
 var ErrClosed = errors.New("copy manager is closed")
 
+// ErrNoSource is returned by Start when a job has neither Open nor Write, or both.
+var ErrNoSource = errors.New("job needs either Open or Write")
+
 // Job describes one copy.
 type Job struct {
 	// ID identifies the job to Status, Cancel and Forget.
@@ -60,6 +64,10 @@ type Job struct {
 
 	// Open opens the source. It is called when the job's turn comes.
 	Open func() (io.ReadCloser, error)
+
+	// Write, instead of Open, makes the file at Tmp itself when the job's
+	// turn comes. It must return soon after ctx ends.
+	Write func(ctx context.Context, tmp string) error
 
 	// Tmp is the path the copy is written to. Its directory is created if
 	// needed, and the file is removed if the job fails or is canceled.
@@ -121,6 +129,10 @@ func (m *Manager) Start(j Job) error {
 
 	if m.ctx.Err() != nil {
 		return ErrClosed
+	}
+
+	if (j.Open == nil) == (j.Write == nil) {
+		return fmt.Errorf("%w: %s", ErrNoSource, j.ID)
 	}
 
 	if _, ok := m.jobs[j.ID]; ok {
@@ -238,7 +250,7 @@ func (m *Manager) copy(ctx context.Context, r *job) (string, error) {
 
 	m.log.WithField("job", r.ID).Info("Copy started")
 
-	if err := m.copyFile(ctx, r); err != nil {
+	if err := m.writeFile(ctx, r); err != nil {
 		return "", err
 	}
 
@@ -259,10 +271,18 @@ func (m *Manager) copy(ctx context.Context, r *job) (string, error) {
 	return final, nil
 }
 
-func (m *Manager) copyFile(ctx context.Context, r *job) error {
+func (m *Manager) writeFile(ctx context.Context, r *job) error {
 
 	if err := os.MkdirAll(filepath.Dir(r.Tmp), dirMode); err != nil {
 		return err
+	}
+
+	if r.Write != nil {
+		if err := r.Write(ctx, r.Tmp); err != nil {
+			return err
+		}
+
+		return ctx.Err()
 	}
 
 	src, err := r.Open()

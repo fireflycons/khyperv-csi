@@ -22,6 +22,7 @@ const (
 	CONTROLLER_STORAGE_FULL           = "storage space full"
 	CONTROLLER_VOLUME_COPY_STARTED    = "volume copy was started"
 	CONTROLLER_VOLUME_COPYING         = "volume is being copied"
+	CONTROLLER_FIXED_VOLUME_STARTED   = "making of fixed volume was started"
 
 	CONTROLLER_LIST_VMS        = "list VMs called"
 	CONTROLLER_LIST_VMS_FAILED = "list VMs failed"

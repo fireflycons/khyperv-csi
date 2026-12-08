@@ -1,5 +1,12 @@
 # Container Storage Interface for Hyper-V
 
+[![CI](https://github.com/fireflycons/khyperv-csi/actions/workflows/push.yml/badge.svg?branch=master)](https://github.com/fireflycons/khyperv-csi/actions/workflows/push.yml)
+[![Release](https://img.shields.io/github/v/release/fireflycons/khyperv-csi)](https://github.com/fireflycons/khyperv-csi/releases/latest)
+[![Go](https://img.shields.io/github/go-mod/go-version/fireflycons/khyperv-csi)](go.mod)
+[![Docker image](https://img.shields.io/docker/v/fireflycons/hyperv-csi-plugin?sort=semver&label=image)](https://hub.docker.com/r/fireflycons/hyperv-csi-plugin)
+[![Docker pulls](https://img.shields.io/docker/pulls/fireflycons/hyperv-csi-plugin)](https://hub.docker.com/r/fireflycons/hyperv-csi-plugin)
+[![License](https://img.shields.io/github/license/fireflycons/khyperv-csi)](LICENSE)
+
 This provides a CSI for mounting Hyper-V virtual hard disks as persistent volumes for Kubernetes clusters running on a single Hyper-V server. This includes the Hyper-V service running on your workstation/laptop if you have it. You do not require a dedicated Windows Server.
 
 It comprises of the following components
@@ -23,7 +30,7 @@ The following capabilities of the [CSI Specification](https://github.com/contain
 * `CREATE_DELETE_VOLUME`
 * `PUBLISH_UNPUBLISH_VOLUME`
 * `LIST_VOLUMES`
-* `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`
+* `EXPAND_VOLUME` - with `VolumeExpansion.ONLINE`, except for [fixed disks](#fixed-disks), which can't be expanded
 * `LIST_VOLUMES_PUBLISHED_NODES`
 * `GET_CAPACITY` - with storage capacity tracking on Kubernetes 1.24 or later. The scheduler doesn't place a pod on a node whose host lacks the space for its new volumes.
 * `CREATE_DELETE_SNAPSHOT` and `LIST_SNAPSHOTS` - see [Snapshots, Restore and Clone](#snapshots-restore-and-clone)
@@ -142,6 +149,7 @@ The chart's StorageClasses create dynamic VHDX disks with Hyper-V's defaults. To
 
 | Parameter            | Values                                  | Hyper-V default |
 |----------------------|-----------------------------------------|-----------------|
+| `vhdType`            | `dynamic` or `fixed`                    | `dynamic`       |
 | `blockSize`          | A power of two from `1Mi` to `256Mi`    | `32Mi`          |
 | `logicalSectorSize`  | `512` or `4096`                         | `512`           |
 | `physicalSectorSize` | `512` or `4096`                         | `4096`          |
@@ -149,6 +157,25 @@ The chart's StorageClasses create dynamic VHDX disks with Hyper-V's defaults. To
 * Sizes are in bytes, optionally with a `Ki` or `Mi` suffix.
 * `logicalSectorSize` cannot be larger than `physicalSectorSize`.
 * An unknown parameter, or a value out of range, leaves the PVC Pending with an `InvalidArgument` event.
+* `blockSize` applies only to dynamic disks.
+
+### Fixed disks
+
+A fixed VHDX takes its full size on the host from the start. On NTFS, Hyper-V writes zeros over the whole file when it creates one, at about 2 seconds a GB. The service does that in the background, so that other volumes aren't held up: the PVC stays `Pending`, and the provisioner logs `Aborted` and retries, until the disk is ready.
+
+A fixed volume can't be expanded, because Hyper-V would write zeros over the new space in the same way. Set `allowVolumeExpansion: false` on a fixed StorageClass; otherwise a resize fails with `FailedPrecondition`.
+
+```yaml
+kind: StorageClass
+apiVersion: storage.k8s.io/v1
+metadata:
+  name: hv-block-storage-fixed
+provisioner: hyperv.csi.fireflycons.io
+parameters:
+  vhdType: fixed
+allowVolumeExpansion: false
+volumeBindingMode: WaitForFirstConsumer
+```
 
 ```yaml
 kind: StorageClass
@@ -221,3 +248,9 @@ To clone a volume instead, use `dataSource: {kind: PersistentVolumeClaim, name: 
 * A copy keeps the source's block and sector sizes. StorageClass parameters are ignored for a volume with a source.
 * A clone is crash-consistent, as a snapshot is.
 * Don't delete a VolumeSnapshot while a PVC is being restored from it. Kubernetes keeps the snapshot until the PVC is provisioned, but external-provisioner won't finish provisioning from a snapshot that is being deleted, so the PVC stays `Pending`. If you then delete the PVC, the restored VHDX is left in the PV store, named after the PVC (`pvc-<uid>;<id>.vhdx`), and you must delete it by hand. The snapshot itself goes at snapshot-controller's next resync, which can take 15 minutes.
+
+## License
+
+This project is licensed under the MIT License: see [LICENSE](LICENSE).
+
+The in-cluster driver includes code adapted from DigitalOcean's [csi-digitalocean](https://github.com/digitalocean/csi-digitalocean), which is licensed under the Apache License 2.0. Those files, in [internal/linux/driver](internal/linux/driver), keep their Apache 2.0 license headers and say what was changed. The license text is in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).

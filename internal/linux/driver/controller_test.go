@@ -158,6 +158,49 @@ func (s *driverTestSuite) TestControllerExpandVolumeRequiresCapacityRange() {
 	})
 }
 
+// TestDeleteVolumeMalformedID: an ID that isn't a UUID can't name a volume,
+// so deleting it succeeds, as for any volume that doesn't exist.
+func (s *driverTestSuite) TestDeleteVolumeMalformedID() {
+	d, volID := newControllerTestDriver()
+
+	_, err := d.DeleteVolume(context.Background(), &csi.DeleteVolumeRequest{VolumeId: "fake-vol-id"})
+
+	s.Require().NoError(err)
+	s.Require().Contains(d.hypervClient.(*fakeClient).volumes, volID)
+}
+
+// TestControllerPublishVolumeInvalidArguments: a missing argument is reported
+// as InvalidArgument even when the volume ID names no volume.
+func (s *driverTestSuite) TestControllerPublishVolumeInvalidArguments() {
+	d, _ := newControllerTestDriver()
+	capability := mountCapability(csi.VolumeCapability_AccessMode_SINGLE_NODE_WRITER)
+
+	tests := []struct {
+		name string
+		req  *csi.ControllerPublishVolumeRequest
+		msg  string
+	}{
+		{
+			name: "missing node id",
+			req:  &csi.ControllerPublishVolumeRequest{VolumeId: "id", VolumeCapability: capability},
+			msg:  "node ID must be provided",
+		},
+		{
+			name: "missing capability",
+			req:  &csi.ControllerPublishVolumeRequest{VolumeId: "id", NodeId: uuid.NewString()},
+			msg:  "Volume capability must be provided",
+		},
+	}
+
+	for _, test := range tests {
+		s.Run(test.name, func() {
+			_, err := d.ControllerPublishVolume(context.Background(), test.req)
+			s.Require().Equal(codes.InvalidArgument, status.Code(err))
+			s.Require().Contains(err.Error(), test.msg)
+		})
+	}
+}
+
 func TestExtractStorage(t *testing.T) {
 
 	logBuf := &strings.Builder{}

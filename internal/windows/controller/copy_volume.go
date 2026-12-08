@@ -37,12 +37,14 @@ func (s *controllerServer) copyingVolumes() string {
 	return filepath.Join(s.PVStore, copyingDir, volumeDir)
 }
 
+// copyInProgress is the answer while a volume is copied, or made fixed, in
+// the background.
 func copyInProgress(name string) error {
-	return rest.NewError(codes.Aborted, fmt.Sprintf("volume %s is being copied", name))
+	return rest.NewError(codes.Aborted, fmt.Sprintf("volume %s is being written in the background", name))
 }
 
-// volumeCopyStatus returns ABORTED while the volume's copy runs, and the
-// copy's error, once, if it failed. It returns nil if there is no copy, or it
+// volumeCopyStatus returns ABORTED while the volume's copy, or the making of
+// a fixed volume, runs, and the job's error, once, if it failed. It returns nil if there is no copy, or it
 // is done. The caller holds copyMu.
 func (s *controllerServer) volumeCopyStatus(name string, log *logrus.Entry) error {
 
@@ -65,7 +67,7 @@ func (s *controllerServer) volumeCopyStatus(name string, log *logrus.Entry) erro
 	if known && status.State == filecopy.Failed {
 		// Forgotten, so the next call starts again
 		return s.processError(
-			rest.NewError(codes.Internal, "volume copy failed: "+status.Err.Error()),
+			rest.NewError(codes.Internal, "writing the volume failed: "+status.Err.Error()),
 			log,
 			messages.CONTROLLER_CREATE_VOLUME_FAILED,
 		)

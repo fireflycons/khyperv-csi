@@ -41,6 +41,7 @@ func GetByID(runner powershell.Runner, store, id string) (*models.GetVHDResponse
 	)
 }
 
+// GetByPath gets the disk at the path, which need not be in the PV store.
 func GetByPath(runner powershell.Runner, fullPath string) (*models.GetVHDResponse, error) {
 
 	return executeWithReturn(
@@ -49,9 +50,8 @@ func GetByPath(runner powershell.Runner, fullPath string) (*models.GetVHDRespons
 		powershell.NewCmdlet(
 			"Get-PVDisk",
 			map[string]any{
-				"PVStore": "",
-				"Path":    fullPath,
-				"AsJson":  nil,
+				"Path":   fullPath,
+				"AsJson": nil,
 			},
 		),
 	)

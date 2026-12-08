@@ -3,6 +3,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"io"
 	"slices"
@@ -86,16 +87,19 @@ type controllerServer struct {
 	// openFile opens the source of a copy. Tests replace it.
 	openFile func(path string) (io.ReadCloser, error)
 
+	// newFixedDisk makes a fixed VHDX in the background. Tests replace it.
+	newFixedDisk func(ctx context.Context, path string, size int64, options rest.VolumeOptions) error
+
 	// copyMu serializes the snapshot calls and the creation of volumes that
-	// are copies, and guards snapshotJobs and volumeJobs.
+	// are copies or fixed, and guards snapshotJobs and volumeJobs.
 	copyMu sync.Mutex
 
 	// snapshotJobs holds, by name, the snapshots this process started copying
 	// and has not yet seen finish.
 	snapshotJobs map[string]*snapshotJob
 
-	// volumeJobs holds, by name, the copy job IDs of volumes this process
-	// started restoring or cloning and has not yet seen finish.
+	// volumeJobs holds, by name, the job IDs of volumes this process started
+	// restoring, cloning or making fixed, and has not yet seen finish.
 	volumeJobs map[string]string
 
 	log *logrus.Logger
@@ -136,6 +140,7 @@ func NewController(logger *logrus.Logger, pvstore string) (*controllerServer, er
 		shadowRunner: shadowRunner,
 		copies:       filecopy.NewManager(maxConcurrentCopies, logger.WithField("component", "filecopy")),
 		openFile:     openFile,
+		newFixedDisk: newFixedDisk,
 		snapshotJobs: map[string]*snapshotJob{},
 		volumeJobs:   map[string]string{},
 	}

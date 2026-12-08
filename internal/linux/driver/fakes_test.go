@@ -266,6 +266,13 @@ func volumeResponseFromVHD(vol *models.GetVHDResponse) *rest.GetVolumeResponse {
 }
 
 func (f *fakeClient) DeleteVolume(_ context.Context, volumeId string) error {
+	// The service refuses an ID that isn't a UUID.
+	if _, err := uuid.Parse(volumeId); err != nil {
+		return &rest.Error{
+			Code:    codes.InvalidArgument,
+			Message: fmt.Sprintf("invalid volume ID %q: must be a UUID", volumeId),
+		}
+	}
 	delete(f.volumes, volumeId)
 	return nil
 }
@@ -386,7 +393,9 @@ func randString(n int) string {
 }
 
 type fakeMounter struct {
-	mounted map[string]string
+	mounted   map[string]string
+	rescanned []string
+	rescanErr error
 }
 
 var _ Mounter = (*fakeMounter)(nil)
@@ -415,6 +424,11 @@ func (f *fakeMounter) GetDeviceName(_ mount.Interface, mountPath string) (string
 
 func (*fakeMounter) IsAttached(source string) error {
 	return nil
+}
+
+func (f *fakeMounter) RescanDevice(device string) error {
+	f.rescanned = append(f.rescanned, device)
+	return f.rescanErr
 }
 
 func (*fakeMounter) IsFormatted(source string) (bool, error) {

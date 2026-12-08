@@ -1,4 +1,4 @@
 {
   "code": 10,
-  "message": "volume pvc-1 is being copied"
+  "message": "volume pvc-1 is being written in the background"
 }

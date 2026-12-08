@@ -181,6 +181,11 @@ func (d *Driver) DeleteVolume(ctx context.Context, req *csi.DeleteVolumeRequest)
 	})
 	log.Info("delete volume called")
 
+	if !isValidId(req.VolumeId) {
+		log.Info("volume ID is not a UUID, so no such volume exists")
+		return &csi.DeleteVolumeResponse{}, nil
+	}
+
 	err := d.hypervClient.DeleteVolume(ctx, req.VolumeId)
 	if err != nil {
 		return nil, processErrorReturn(err, log, "delete volume")
@@ -193,12 +198,12 @@ func (d *Driver) DeleteVolume(ctx context.Context, req *csi.DeleteVolumeRequest)
 // ControllerPublishVolume attaches the given volume to the node
 func (d *Driver) ControllerPublishVolume(ctx context.Context, req *csi.ControllerPublishVolumeRequest) (*csi.ControllerPublishVolumeResponse, error) {
 
-	if err := validateIds("ControllerPublishVolume", volumeIdentifier(req.VolumeId), nodeIdentifier(req.NodeId)); err != nil {
-		return nil, err
-	}
-
 	if req.VolumeCapability == nil {
 		return nil, status.Error(codes.InvalidArgument, "ControllerPublishVolume Volume capability must be provided")
+	}
+
+	if err := validateIds("ControllerPublishVolume", volumeIdentifier(req.VolumeId), nodeIdentifier(req.NodeId)); err != nil {
+		return nil, err
 	}
 
 	// Hyper-V can't attach a VHDX read-only, so a read-only volume is
@@ -610,30 +615,34 @@ func (d *Driver) extractStorage(capRange *csi.CapacityRange) (int64, error) { //
 	return constants.DefaultVolumeSizeInBytes, nil
 }
 
+// validateIds checks that every ID is given before checking any ID's format,
+// so that a missing argument is reported as InvalidArgument even when another
+// ID names nothing.
 func validateIds(op string, ids ...any) error {
 
-	for _, id := range ids {
-		var idType, idValue string
+	type typedId struct{ idType, idValue string }
+	var checked []typedId
 
+	for _, id := range ids {
 		switch v := id.(type) {
 		case volumeIdentifier:
-			idType = "volume"
-			idValue = string(v)
+			checked = append(checked, typedId{"volume", string(v)})
 		case nodeIdentifier:
-			idType = "node"
-			idValue = string(v)
-		default:
-			continue
+			checked = append(checked, typedId{"node", string(v)})
 		}
+	}
 
-		if idValue == "" {
-			return status.Error(codes.InvalidArgument, fmt.Sprintf("%s %s ID must be provided", op, idType))
+	for _, id := range checked {
+		if id.idValue == "" {
+			return status.Error(codes.InvalidArgument, fmt.Sprintf("%s %s ID must be provided", op, id.idType))
 		}
+	}
 
-		if !isValidId(idValue) {
+	for _, id := range checked {
+		if !isValidId(id.idValue) {
 			// For CSI compliance, an invalid ID format is the same as not found
 			// since it woould indeed not be found.
-			return status.Error(codes.NotFound, fmt.Sprintf("%s invalid %s ID", op, idType))
+			return status.Error(codes.NotFound, fmt.Sprintf("%s invalid %s ID", op, id.idType))
 		}
 	}
 

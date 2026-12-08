@@ -38,16 +38,17 @@ func RegisterRoutes(router gin.IRoutes, s ControllerServer) {
 
 // @BasePath		/
 // @Summary		Create a new VHD
-// @Param			X-Api-Key	header	string	true	"API Key"
-// @Param			size		path	int		true	"Volume size"
-// @Param			name		path	string	true	"Volume name"
-// @Param			blockSize			query	int		false	"Block size in bytes: a power of two from 1MiB to 256MiB"
+// @Param			X-Api-Key			header	string	true	"API Key"
+// @Param			size				path	int		true	"Volume size"
+// @Param			name				path	string	true	"Volume name"
+// @Param			vhdType				query	string	false	"dynamic (the default) or fixed. A fixed VHDX is made in the background, and can't be expanded."
+// @Param			blockSize			query	int		false	"Block size in bytes: a power of two from 1MiB to 256MiB. Dynamic only."
 // @Param			logicalSectorSize	query	int		false	"Logical sector size in bytes: 512 or 4096"
 // @Param			physicalSectorSize	query	int		false	"Physical sector size in bytes: 512 or 4096"
 // @Param			sourceSnapshotId	query	string	false	"Restore this snapshot into the volume. Not with sourceVolumeId or the options."
 // @Param			sourceVolumeId		query	string	false	"Clone this volume. Not with sourceSnapshotId or the options."
 // @Schemes		http
-// @Description	Create a new VHD. A volume with a source is copied in the background: until the copy is done, the call returns code ABORTED, and is to be made again.
+// @Description	Create a new VHD. A volume with a source is copied, and a fixed volume is made, in the background: until it is done, the call returns code ABORTED, and is to be made again.
 // @Tags			Disks
 // @Accept			json
 // @Produce		json
@@ -56,7 +57,7 @@ func RegisterRoutes(router gin.IRoutes, s ControllerServer) {
 // @Failure		403	{object}	rest.Error	"Access denied"
 // @Failure		404	{object}	rest.Error	"Source not found"
 // @Failure		409	{object}	rest.Error
-// @Failure		500	{object}	rest.Error	"Copy in progress (code ABORTED), or other errors"
+// @Failure		500	{object}	rest.Error	"Copy or fixed disk in progress (code ABORTED), or other errors"
 // @Router			/volume/{name}/size/{size} [post]
 func (s *controllerServer) HandleCreateVolume(ctx *gin.Context) {
 
@@ -284,7 +285,7 @@ func (s *controllerServer) HandleUnpublishVolume(ctx *gin.Context) {
 // @Param			size		path	int		true	"Volume size"
 // @Param			id			path	string	true	"Volume id"
 // @Schemes		http
-// @Description	Expand a VHD
+// @Description	Expand a VHD. A fixed VHDX can't be expanded.
 // @Tags			Disks
 // @Accept			json
 // @Produce		json
@@ -293,6 +294,7 @@ func (s *controllerServer) HandleUnpublishVolume(ctx *gin.Context) {
 // @Failure		403	{object}	rest.Error	"Access denied"
 // @Failure		404	{object}	rest.Error	"Not found"
 // @Failure		409	{object}	rest.Error
+// @Failure		412	{object}	rest.Error	"The VHDX is fixed"
 // @Failure		500	{object}	rest.Error
 // @Router			/volume/{id}/size/{size} [put]
 func (s *controllerServer) HandleExpandVolume(ctx *gin.Context) {

@@ -2,7 +2,7 @@
 
 How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-The last full live test passed on 2026-12-06, on Hyper-V Server 2019 with only Windows PowerShell 5.1, before PR #8 merged as `2faf877`. Tests 1 to 6 passed; test 7 (csi-sanity) has not been run. The tests have since been renumbered: test 3 (topology and capacity) and test 8 (snapshots, restore and clone) are new, and csi-sanity is now test 9. Test 8 passed on 2026-12-07 on the same host, with plugin image `0.2.0-dev4` and the service from the snapshot branch; tests 1 to 7 were not repeated. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
+The last full live test passed on 2026-12-08, on Hyper-V Server 2019 with only Windows PowerShell 5.1, with plugin image `0.2.0-dev9` and the service built from the `feat/fixed-vhd` branch (PR #18). All nine tests passed, except that test 6's check of a VolumeAttachment left over from an earlier install was not repeated, and csi-sanity's Node tests can't run (see test 9). The run found and fixed: fixed volumes failing because the service looked up the new disk with an empty PV store path; an idle volume's filesystem not growing after expansion until the node rescanned the disk; and three csi-sanity failures (DeleteVolume refusing a malformed ID, and ControllerPublishVolume reporting an unknown volume before a missing argument). Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
 
 ## Open items
 
@@ -116,6 +116,7 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
    - A VHDX named `<pv name>;<DiskIdentifier>.vhdx` must appear in the PV store, attached to the pod's node VM.
    - `$url/volumes` lists it, with `Host` set to that VM's ID.
    - **Read-only.** Mount the PVC in a pod with `persistentVolumeClaim.readOnly: true`. The pod can't write to it, and on the node, the driver's mount under `/var/lib/kubelet/pods/<pod uid>/volumes/kubernetes.io~csi/<pv name>/mount` is `ro` in `/proc/mounts` (check from the node plugin container: the pod's own mount is `ro` either way, because kubelet makes it so).
+   - **Fixed.** Make a StorageClass with `vhdType: fixed` (see StorageClass Parameters in the README), and a PVC of 20Gi on it with a pod. The PVC stays `Pending` for about 40 seconds while the disk is written in `.copyingolumes` (the provisioner logs `Aborted`), and `curl.exe -H "X-Api-Key: $key" "$url/volumes"` returns at once meanwhile. Then `Get-VHD` shows `VhdType Fixed` for the new VHDX. Increasing the PVC's size fails with `FailedPrecondition`.
    - A PV's `spec.csi.readOnly: true` is ignored: on Kubernetes 1.35 with external-attacher v4.8.1, ControllerPublishVolume got `Readonly=false` and NodePublishVolume a writable bind. Only the pod's `readOnly` makes a read-only mount.
 5. **Expand, then clean up.**
    - Increase the PVC's size. The VHDX grows at once, and the filesystem in the running pod grows within about a minute (kubelet's sync interval).
@@ -134,9 +135,25 @@ In PowerShell 7, pass JSON to `kubectl` as written, without escaping the quotes:
    - While a multi-GB copy runs, `curl.exe -H "X-Api-Key: $key" "$url/volumes"` returns at once.
    - `$url/snapshots` lists the snapshot, with the source volume's ID as `sourceVolumeId`.
    - Restore the snapshot into a new PVC larger than the source, with a pod that uses it. The PVC stays `Pending` while the copy runs (the provisioner logs ABORTED and retries). The new VHDX has a DiskIdentifier of its own. In the pod, `df` shows the larger size, and the files written with `fsync` match the source's (`md5sum`). A restore smaller than the source is refused by external-provisioner, with a ProvisioningFailed event.
-   - Clone the PVC while the writing pod still runs, and mount the clone in another pod. To check the data, run `sync` in the writing pod and note the last line of `/data/log` before cloning: the clone has that line. Lines written without a sync can be missing, as after a power cut: that is what crash-consistent means.
+   - Clone the PVC while the writing pod still runs, and mount the clone in another pod. To check the data, before cloning, read the last line of `/data/log` in the writing pod and then run `sync`, in that order (`l=$(tail -1 /data/log); sync; echo "$l"`): the clone has that line. A line read after `sync` may have been written after it. Lines written without a sync can be missing, as after a power cut: that is what crash-consistent means.
    - Restart the service during a snapshot's copy (`Restart-Service khypervprovider`). The service cancels the copy and removes its shadow copy as it stops. The snapshot is then copied again from the start, and becomes ready with the same ID as before: compare the VolumeSnapshotContent's `snapshotHandle` with the file name in `snapshots`.
    - Kill the service during a copy (`Stop-Process -Force` on its process), so that it can't clean up, then start it. The event log reports the removal of the shadow copies left by the earlier run, `vssadmin list shadows` shows none, and the copy starts again.
    - Start a restore, kill the service during its copy, and delete the PVC while the service is down. The provisioner logs `Unavailable` and keeps calling CreateVolume. When the service is back, it removes the partial copy at startup ("removed copies left incomplete by an earlier run"), the copy runs again, and the provisioner deletes the finished volume: nothing is left in the PV store.
    - Delete the VolumeSnapshot: its file goes from `snapshots`. Delete the restored and cloned PVCs: their VHDXs go.
-9. **Optional: CSI spec compliance.** Run `csi-sanity` against the controller's socket.
+9. **Optional: CSI spec compliance.** Run `csi-sanity` in an ephemeral container in the controller pod: from any other pod, connecting to the controller's socket times out (cause unknown). Build it with `CGO_ENABLED=0 GOOS=linux go build` from `cmd/csi-sanity` of `github.com/kubernetes-csi/csi-test/v5`, at the version in `go.mod`. Write `sanity.json`:
+
+   ```json
+   {"securityContext":{"runAsUser":65534,"runAsGroup":65534,"runAsNonRoot":true,"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"volumeMounts":[{"name":"socket-dir","mountPath":"/csi-ctrl"}]}
+   ```
+
+   Then:
+
+   ```sh
+   kubectl -n hyperv-csi-plugin debug csi-hv-controller-0 --image=busybox:1.36 --container=sanity --profile=restricted --custom=sanity.json -- sleep 7200
+   kubectl -n hyperv-csi-plugin cp csi-sanity csi-hv-controller-0:/tmp/csi-sanity -c sanity
+   kubectl -n hyperv-csi-plugin exec csi-hv-controller-0 -c sanity -- /tmp/csi-sanity --csi.endpoint=unix:///csi-ctrl/csi.sock --csi.stagingdir=/tmp/stage --csi.mountdir=/tmp/mnt --ginkgo.skip="Node Service"
+   ```
+
+   - Expect 2 failures: creating a volume from a snapshot or from another volume returns `ABORTED` while the copy runs, by design. The clone is left in the PV store as `sanity-controller-vol-from-vol-*`, because csi-sanity never got its ID: delete it with `DELETE $url/volume/<DiskIdentifier>`.
+   - The Node tests are skipped: they need both sockets from one container. Tests 4 and 5 cover the Node service through kubelet.
+   - An ephemeral container can't be removed. It stays listed until the pod is recreated.

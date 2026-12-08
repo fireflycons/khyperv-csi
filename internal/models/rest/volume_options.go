@@ -14,6 +14,13 @@ const (
 	OptionBlockSize          = "blockSize"
 	OptionLogicalSectorSize  = "logicalSectorSize"
 	OptionPhysicalSectorSize = "physicalSectorSize"
+	OptionVhdType            = "vhdType"
+)
+
+// Values of the vhdType option.
+const (
+	VhdTypeDynamic = "dynamic"
+	VhdTypeFixed   = "fixed"
 )
 
 const (
@@ -22,16 +29,23 @@ const (
 )
 
 // VolumeOptions are the VHDX properties that a StorageClass can set when a
-// volume is created. All values are in bytes. Zero means Hyper-V's default.
+// volume is created. All sizes are in bytes. Zero means Hyper-V's default.
 type VolumeOptions struct {
+	// Fixed makes a fixed VHDX, whose file is its full size from the start,
+	// rather than a dynamic one.
+	Fixed bool
+
 	BlockSize          int64
 	LogicalSectorSize  int64
 	PhysicalSectorSize int64
 }
 
-// Validate checks the options against the values New-VHD accepts for a
-// dynamic VHDX.
+// Validate checks the options against the values New-VHD accepts.
 func (o VolumeOptions) Validate() error {
+
+	if o.Fixed && o.BlockSize != 0 {
+		return fmt.Errorf("%s applies only to a dynamic VHDX, not with %s %s", OptionBlockSize, OptionVhdType, VhdTypeFixed)
+	}
 
 	if o.BlockSize != 0 && (o.BlockSize < minBlockSize || o.BlockSize > maxBlockSize || o.BlockSize&(o.BlockSize-1) != 0) {
 		return fmt.Errorf("%s must be a power of two from 1Mi to 256Mi, got %d", OptionBlockSize, o.BlockSize)
@@ -69,7 +83,24 @@ func (o VolumeOptions) Query() url.Values {
 		}
 	}
 
+	if o.Fixed {
+		q.Set(OptionVhdType, VhdTypeFixed)
+	}
+
 	return q
+}
+
+// ParseVhdType reads the value of the vhdType option.
+func ParseVhdType(value string) (fixed bool, err error) {
+
+	switch value {
+	case VhdTypeFixed:
+		return true, nil
+	case VhdTypeDynamic:
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s must be %q or %q, got %q", OptionVhdType, VhdTypeDynamic, VhdTypeFixed, value)
+	}
 }
 
 // VolumeOptionsFromQuery reads and validates the options in query parameters.
@@ -80,9 +111,22 @@ func VolumeOptionsFromQuery(q url.Values) (VolumeOptions, error) {
 
 	for name, values := range q {
 
+		if len(values) != 1 {
+			return VolumeOptions{}, fmt.Errorf("volume option %q must be given once", name)
+		}
+
 		var target *int64
 
 		switch name {
+		case OptionVhdType:
+			fixed, err := ParseVhdType(values[0])
+			if err != nil {
+				return VolumeOptions{}, err
+			}
+
+			o.Fixed = fixed
+
+			continue
 		case OptionBlockSize:
 			target = &o.BlockSize
 		case OptionLogicalSectorSize:
@@ -91,10 +135,6 @@ func VolumeOptionsFromQuery(q url.Values) (VolumeOptions, error) {
 			target = &o.PhysicalSectorSize
 		default:
 			return VolumeOptions{}, fmt.Errorf("unknown volume option %q", name)
-		}
-
-		if len(values) != 1 {
-			return VolumeOptions{}, fmt.Errorf("volume option %q must be given once", name)
 		}
 
 		value, err := strconv.ParseInt(values[0], 10, 64)

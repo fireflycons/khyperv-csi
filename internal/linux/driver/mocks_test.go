@@ -160,6 +160,63 @@ func (_c *MockAttachmentValidator_readFile_Call) RunAndReturn(run func(name stri
 	return _c
 }
 
+// writeFile provides a mock function for the type MockAttachmentValidator
+func (_mock *MockAttachmentValidator) writeFile(name string, data []byte) error {
+	ret := _mock.Called(name, data)
+
+	if len(ret) == 0 {
+		panic("no return value specified for writeFile")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(string, []byte) error); ok {
+		r0 = returnFunc(name, data)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAttachmentValidator_writeFile_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'writeFile'
+type MockAttachmentValidator_writeFile_Call struct {
+	*mock.Call
+}
+
+// writeFile is a helper method to define mock.On call
+//   - name string
+//   - data []byte
+func (_e *MockAttachmentValidator_Expecter) writeFile(name interface{}, data interface{}) *MockAttachmentValidator_writeFile_Call {
+	return &MockAttachmentValidator_writeFile_Call{Call: _e.mock.On("writeFile", name, data)}
+}
+
+func (_c *MockAttachmentValidator_writeFile_Call) Run(run func(name string, data []byte)) *MockAttachmentValidator_writeFile_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttachmentValidator_writeFile_Call) Return(err error) *MockAttachmentValidator_writeFile_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAttachmentValidator_writeFile_Call) RunAndReturn(run func(name string, data []byte) error) *MockAttachmentValidator_writeFile_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewMockMounter creates a new instance of MockMounter. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockMounter(t interface {
@@ -675,6 +732,57 @@ func (_c *MockMounter_Mount_Call) Return(err error) *MockMounter_Mount_Call {
 }
 
 func (_c *MockMounter_Mount_Call) RunAndReturn(run func(source string, target string, fsType string, options ...string) error) *MockMounter_Mount_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RescanDevice provides a mock function for the type MockMounter
+func (_mock *MockMounter) RescanDevice(device string) error {
+	ret := _mock.Called(device)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RescanDevice")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(string) error); ok {
+		r0 = returnFunc(device)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMounter_RescanDevice_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RescanDevice'
+type MockMounter_RescanDevice_Call struct {
+	*mock.Call
+}
+
+// RescanDevice is a helper method to define mock.On call
+//   - device string
+func (_e *MockMounter_Expecter) RescanDevice(device interface{}) *MockMounter_RescanDevice_Call {
+	return &MockMounter_RescanDevice_Call{Call: _e.mock.On("RescanDevice", device)}
+}
+
+func (_c *MockMounter_RescanDevice_Call) Run(run func(device string)) *MockMounter_RescanDevice_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMounter_RescanDevice_Call) Return(err error) *MockMounter_RescanDevice_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMounter_RescanDevice_Call) RunAndReturn(run func(device string) error) *MockMounter_RescanDevice_Call {
 	_c.Call.Return(run)
 	return _c
 }

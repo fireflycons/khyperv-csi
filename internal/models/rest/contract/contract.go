@@ -80,12 +80,13 @@ const (
 	ListSnapshots    = "list snapshots"
 	RestoreSnapshot  = "create volume from snapshot"
 	CloneVolume      = "create volume from volume"
+	CreateFixed      = "create fixed volume"
 )
 
 // getVolumeFixture is the response body of the cases that return one volume.
 const getVolumeFixture = "get_volume.json"
 
-// copyingFixture is the response body while a volume is being copied.
+// copyingFixture is the response body while a volume is being copied, or made fixed.
 const copyingFixture = "error_aborted.json"
 
 // Cases lists one example call per endpoint, plus error responses.
@@ -109,6 +110,8 @@ var Cases = []Case{
 	// A volume with a source is copied in the background: ABORTED until done.
 	{RestoreSnapshot, http.MethodPost, "/volume/" + VolumeName + "/size/" + strconv.FormatInt(VolumeSize, 10) + "?sourceSnapshotId=" + SnapshotID, http.StatusInternalServerError, copyingFixture},
 	{CloneVolume, http.MethodPost, "/volume/" + VolumeName + "/size/" + strconv.FormatInt(VolumeSize, 10) + "?sourceVolumeId=" + VolumeID, http.StatusInternalServerError, copyingFixture},
+	// A fixed volume is made in the background too.
+	{CreateFixed, http.MethodPost, "/volume/" + VolumeName + "/size/" + strconv.FormatInt(VolumeSize, 10) + "?logicalSectorSize=4096&vhdType=fixed", http.StatusInternalServerError, copyingFixture},
 }
 
 // Lookup returns the case with the given name.

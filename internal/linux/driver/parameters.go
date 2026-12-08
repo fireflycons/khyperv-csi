@@ -17,7 +17,7 @@ const reservedParameterPrefix = "csi.storage.k8s.io/"
 
 // parseVolumeParameters reads the StorageClass parameters of a CreateVolume request.
 // Sizes are in bytes, optionally with a Ki or Mi suffix, such as "4096" or "1Mi".
-// An unknown parameter is an error.
+// vhdType is "dynamic" or "fixed". An unknown parameter is an error.
 func parseVolumeParameters(parameters map[string]string) (rest.VolumeOptions, error) {
 
 	var options rest.VolumeOptions
@@ -31,6 +31,15 @@ func parseVolumeParameters(parameters map[string]string) (rest.VolumeOptions, er
 		var target *int64
 
 		switch name {
+		case rest.OptionVhdType:
+			fixed, err := rest.ParseVhdType(value)
+			if err != nil {
+				return rest.VolumeOptions{}, err
+			}
+
+			options.Fixed = fixed
+
+			continue
 		case rest.OptionBlockSize:
 			target = &options.BlockSize
 		case rest.OptionLogicalSectorSize:

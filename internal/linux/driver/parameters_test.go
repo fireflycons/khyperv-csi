@@ -29,6 +29,8 @@ func (s *driverTestSuite) TestParseVolumeParameters() {
 			parameters: map[string]string{"logicalSectorSize": "4096", "physicalSectorSize": "4Ki"},
 			expected:   rest.VolumeOptions{LogicalSectorSize: 4096, PhysicalSectorSize: 4096},
 		},
+		{name: "fixed", parameters: map[string]string{"vhdType": "fixed"}, expected: rest.VolumeOptions{Fixed: true}},
+		{name: "dynamic", parameters: map[string]string{"vhdType": "dynamic"}, expected: rest.VolumeOptions{}},
 		{
 			name:       "reserved parameters are ignored",
 			parameters: map[string]string{"csi.storage.k8s.io/fstype": "xfs", "logicalSectorSize": "512"},
@@ -48,7 +50,9 @@ func (s *driverTestSuite) TestParseVolumeParameters() {
 func (s *driverTestSuite) TestParseVolumeParametersRejectsBadInput() {
 
 	tests := map[string]map[string]string{
-		"unknown parameter":            {"vhdType": "fixed"},
+		"unknown parameter":            {"blocksize": "1Mi"},
+		"unknown vhd type":             {"vhdType": "Fixed"},
+		"fixed with block size":        {"vhdType": "fixed", "blockSize": "1Mi"},
 		"not a number":                 {"blockSize": "big"},
 		"decimal quantity":             {"blockSize": "1.5Mi"},
 		"unsupported suffix":           {"blockSize": "1M"},
@@ -83,6 +87,18 @@ func (s *driverTestSuite) TestCreateVolumePassesParametersToBackend() {
 		rest.VolumeOptions{BlockSize: constants.MiB, LogicalSectorSize: 4096},
 		d.hypervClient.(*fakeClient).createVolumeOptions,
 	)
+
+	_, err = d.CreateVolume(context.Background(), &csi.CreateVolumeRequest{
+		Name:               "pvc-fixed",
+		VolumeCapabilities: []*csi.VolumeCapability{mountCapability(csi.VolumeCapability_AccessMode_SINGLE_NODE_WRITER)},
+		Parameters:         map[string]string{"vhdType": "fixed"},
+	})
+
+	s.Require().NoError(err)
+	s.Require().Equal(
+		rest.VolumeOptions{Fixed: true},
+		d.hypervClient.(*fakeClient).createVolumeOptions,
+	)
 }
 
 func (s *driverTestSuite) TestCreateVolumeRejectsBadParameters() {
@@ -92,7 +108,7 @@ func (s *driverTestSuite) TestCreateVolumeRejectsBadParameters() {
 	_, err := d.CreateVolume(context.Background(), &csi.CreateVolumeRequest{
 		Name:               "pvc-options",
 		VolumeCapabilities: []*csi.VolumeCapability{mountCapability(csi.VolumeCapability_AccessMode_SINGLE_NODE_WRITER)},
-		Parameters:         map[string]string{"vhdType": "fixed"},
+		Parameters:         map[string]string{"vhdType": "sparse"},
 	})
 
 	s.Require().Error(err)

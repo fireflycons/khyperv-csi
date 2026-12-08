@@ -557,7 +557,7 @@ const docTemplate = `{
         },
         "/volume/{id}/size/{size}": {
             "put": {
-                "description": "Expand a VHD",
+                "description": "Expand a VHD. A fixed VHDX can't be expanded.",
                 "consumes": [
                     "application/json"
                 ],
@@ -618,6 +618,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/rest.Error"
+                        }
+                    },
+                    "412": {
+                        "description": "The VHDX is fixed",
                         "schema": {
                             "$ref": "#/definitions/rest.Error"
                         }
@@ -702,7 +708,7 @@ const docTemplate = `{
         },
         "/volume/{name}/size/{size}": {
             "post": {
-                "description": "Create a new VHD. A volume with a source is copied in the background: until the copy is done, the call returns code ABORTED, and is to be made again.",
+                "description": "Create a new VHD. A volume with a source is copied, and a fixed volume is made, in the background: until it is done, the call returns code ABORTED, and is to be made again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -736,8 +742,14 @@ const docTemplate = `{
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "dynamic (the default) or fixed. A fixed VHDX is made in the background, and can't be expanded.",
+                        "name": "vhdType",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
-                        "description": "Block size in bytes: a power of two from 1MiB to 256MiB",
+                        "description": "Block size in bytes: a power of two from 1MiB to 256MiB. Dynamic only.",
                         "name": "blockSize",
                         "in": "query"
                     },
@@ -798,7 +810,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Copy in progress (code ABORTED), or other errors",
+                        "description": "Copy or fixed disk in progress (code ABORTED), or other errors",
                         "schema": {
                             "$ref": "#/definitions/rest.Error"
                         }
@@ -907,6 +919,10 @@ const docTemplate = `{
                 },
                 "Size": {
                     "description": "Size in bytes of the disk",
+                    "type": "integer"
+                },
+                "VhdType": {
+                    "description": "Type of the disk, as Get-VHD's VhdType: VhdTypeFixed, or 3 for dynamic",
                     "type": "integer"
                 }
             }

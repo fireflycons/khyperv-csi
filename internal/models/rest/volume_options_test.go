@@ -24,6 +24,8 @@ func (s *RestTestSuite) TestVolumeOptionsValidate() {
 		{name: "logical sector size 1024", options: VolumeOptions{LogicalSectorSize: 1024}, valid: false},
 		{name: "physical sector size 1024", options: VolumeOptions{PhysicalSectorSize: 1024}, valid: false},
 		{name: "logical larger than physical", options: VolumeOptions{LogicalSectorSize: 4096, PhysicalSectorSize: 512}, valid: false},
+		{name: "fixed", options: VolumeOptions{Fixed: true, LogicalSectorSize: 4096}, valid: true},
+		{name: "fixed with block size", options: VolumeOptions{Fixed: true, BlockSize: constants.MiB}, valid: false},
 	}
 
 	for _, test := range tests {
@@ -54,6 +56,25 @@ func (s *RestTestSuite) TestVolumeOptionsQueryRoundTrip() {
 	s.Require().Equal(options, actual)
 }
 
+func (s *RestTestSuite) TestFixedVolumeOptionsQueryRoundTrip() {
+
+	options := VolumeOptions{Fixed: true, LogicalSectorSize: 4096}
+
+	q := options.Query()
+	s.Require().Equal("logicalSectorSize=4096&vhdType=fixed", q.Encode())
+
+	actual, err := VolumeOptionsFromQuery(q)
+	s.Require().NoError(err)
+	s.Require().Equal(options, actual)
+}
+
+func (s *RestTestSuite) TestVolumeOptionsFromQueryReadsDynamic() {
+
+	actual, err := VolumeOptionsFromQuery(url.Values{OptionVhdType: {VhdTypeDynamic}})
+	s.Require().NoError(err)
+	s.Require().Equal(VolumeOptions{}, actual)
+}
+
 func (s *RestTestSuite) TestVolumeOptionsQueryOmitsUnsetOptions() {
 
 	s.Require().Empty(VolumeOptions{}.Query())
@@ -63,7 +84,10 @@ func (s *RestTestSuite) TestVolumeOptionsQueryOmitsUnsetOptions() {
 func (s *RestTestSuite) TestVolumeOptionsFromQueryRejectsBadInput() {
 
 	tests := map[string]string{
-		"unknown option":   "vhdType=fixed",
+		"unknown option":   "blocksize=1048576",
+		"unknown vhd type": "vhdType=differencing",
+		"vhd type twice":   "vhdType=fixed&vhdType=fixed",
+		"fixed with block": "vhdType=fixed&blockSize=1048576",
 		"not a number":     "blockSize=1Mi",
 		"zero":             "blockSize=0",
 		"negative":         "logicalSectorSize=-512",
