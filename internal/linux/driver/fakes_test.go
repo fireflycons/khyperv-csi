@@ -266,6 +266,13 @@ func volumeResponseFromVHD(vol *models.GetVHDResponse) *rest.GetVolumeResponse {
 }
 
 func (f *fakeClient) DeleteVolume(_ context.Context, volumeId string) error {
+	// The service refuses an ID that isn't a UUID.
+	if _, err := uuid.Parse(volumeId); err != nil {
+		return &rest.Error{
+			Code:    codes.InvalidArgument,
+			Message: fmt.Sprintf("invalid volume ID %q: must be a UUID", volumeId),
+		}
+	}
 	delete(f.volumes, volumeId)
 	return nil
 }
