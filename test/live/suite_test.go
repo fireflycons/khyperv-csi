@@ -45,6 +45,7 @@ var (
 	flagCred       = flag.String("cred", "", "clixml credential (Export-Clixml) of an administrator on the Hyper-V host")
 	flagHost       = flag.String("host", "", "Hyper-V host to reach by PowerShell remoting; the nodes' "+topologyKey+" label if empty")
 	flagNamespace  = flag.String("namespace", "hyperv-csi-plugin", "namespace of the chart release")
+	flagFixedSize  = flag.String("fixed-size", "20Gi", "size of the fixed volume: big enough that writing it takes a while")
 	flagKeep       = flag.Bool("keep", false, "leave the run's resources in place for inspection")
 )
 
@@ -55,7 +56,8 @@ type environment struct {
 
 	// The host and its service
 	host        *hostSession
-	hostName    string
+	hostName    string // for remoting
+	hostLabel   string // the nodes' topology label
 	servicePath string // the service's command line
 	serviceDir  string // folder of the service's exe
 	pvStore     string
@@ -87,6 +89,9 @@ func TestLive(t *testing.T) {
 var _ = Describe("Live", Ordered, ContinueOnFailure, func() {
 	installSpecs()
 	apiSpecs()
+	topologySpecs()
+	provisionSpecs()
+	expandSpecs()
 })
 
 var _ = BeforeSuite(func(ctx SpecContext) {
@@ -133,11 +138,13 @@ func discoverCluster(ctx context.Context) {
 	for i := range nodes.Items {
 		n := &nodes.Items[i]
 		host := n.Labels[topologyKey]
-		if env.hostName == "" {
-			env.hostName = host
+		if env.hostLabel == "" {
+			env.hostLabel = host
 		}
-		Expect(host).To(Equal(env.hostName), "node %s has another Hyper-V host", n.Name)
+		Expect(host).To(Equal(env.hostLabel), "node %s has another Hyper-V host", n.Name)
 	}
+
+	env.hostName = env.hostLabel
 
 	if *flagHost != "" {
 		env.hostName = *flagHost
