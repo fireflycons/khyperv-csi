@@ -15,6 +15,11 @@ RUN apk add --no-cache ca-certificates \
 
 COPY ${EXECUTABLE} /bin/
 
+# The plugin is MIT, and includes code from csi-digitalocean, which is
+# Apache-2.0: both licences ship with it.
+LABEL org.opencontainers.image.licenses="MIT AND Apache-2.0"
+COPY LICENSE LICENSES/ /usr/share/licenses/hyperv-csi-plugin/
+
 # No USER: the image runs as root by default because the node plugin must
 # (it formats and mounts block devices). The chart runs the controller as an
 # unprivileged user through its pod securityContext.
