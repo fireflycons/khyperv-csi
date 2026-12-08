@@ -32,7 +32,7 @@ func controllerIsReady(ctx context.Context) bool {
 
 // startService starts the service and waits until it answers.
 func startService(ctx context.Context) {
-	Expect(hostDo(env.host, `Start-Service -Name khypervprovider`, nil)).To(Succeed())
+	Expect(hostDo(env.host, `Start-Service -Name khypervprovider`)).To(Succeed())
 	Eventually(func() error {
 		_, err := env.hv.HealthCheck(ctx)
 		return err
@@ -51,7 +51,7 @@ func outageSpecs() {
 		})
 
 		It("restarts too quickly for the controller's readiness to notice", func(ctx SpecContext) {
-			Expect(hostDo(env.host, `Restart-Service -Name khypervprovider`, nil)).To(Succeed())
+			Expect(hostDo(env.host, `Restart-Service -Name khypervprovider`)).To(Succeed())
 
 			// The probe runs every 30 s and fails the pod after 3 failures.
 			Consistently(func() bool {
@@ -62,7 +62,7 @@ func outageSpecs() {
 		It("makes the controller unready, not restarted, during an outage, and recovers", func(ctx SpecContext) {
 			_, restartsBefore := controllerReady(ctx)
 
-			Expect(hostDo(env.host, `Stop-Service -Name khypervprovider`, nil)).To(Succeed())
+			Expect(hostDo(env.host, `Stop-Service -Name khypervprovider`)).To(Succeed())
 			stopped := time.Now()
 
 			Eventually(func() bool {

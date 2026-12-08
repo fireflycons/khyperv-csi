@@ -25,6 +25,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -46,12 +47,14 @@ var (
 	flagHost       = flag.String("host", "", "Hyper-V host to reach by PowerShell remoting; the nodes' "+topologyKey+" label if empty")
 	flagNamespace  = flag.String("namespace", "hyperv-csi-plugin", "namespace of the chart release")
 	flagFixedSize  = flag.String("fixed-size", "20Gi", "size of the fixed volume: big enough that writing it takes a while")
+	flagFill       = flag.String("snapshot-fill", "3Gi", "data written before the snapshot tests, so that each copy takes a while")
 	flagKeep       = flag.Bool("keep", false, "leave the run's resources in place for inspection")
 )
 
 // environment is what BeforeSuite discovers, shared by all specs.
 type environment struct {
 	kube       kubernetes.Interface
+	dyn        dynamic.Interface
 	restConfig *rest.Config
 
 	// The host and its service
@@ -78,6 +81,10 @@ type environment struct {
 
 var env environment
 
+// sweepNames are volumes that a spec may leave behind without a PV, such as a
+// restore whose PVC was deleted before it was done.
+var sweepNames = map[string]bool{}
+
 func TestLive(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "khyperv-csi live suite")
@@ -94,6 +101,8 @@ var _ = Describe("Live", Ordered, ContinueOnFailure, func() {
 	expandSpecs()
 	missingSpecs()
 	outageSpecs()
+	snapshotSpecs()
+	sanitySpecs()
 })
 
 var _ = BeforeSuite(func(ctx SpecContext) {
@@ -131,6 +140,8 @@ func discoverCluster(ctx context.Context) {
 
 	env.restConfig = cfg
 	env.kube, err = kubernetes.NewForConfig(cfg)
+	Expect(err).NotTo(HaveOccurred())
+	env.dyn, err = dynamic.NewForConfig(cfg)
 	Expect(err).NotTo(HaveOccurred())
 
 	nodes, err := env.kube.CoreV1().Nodes().List(ctx, metav1.ListOptions{LabelSelector: topologyKey})
@@ -294,7 +305,7 @@ func sweepVolumes(ctx context.Context) {
 
 		var errs []error
 		for id, name := range left {
-			if strings.HasPrefix(name, env.ns) || strings.HasPrefix(name, sanityNamePrefix) {
+			if strings.HasPrefix(name, env.ns) || strings.HasPrefix(name, sanityNamePrefix) || sweepNames[name] {
 				errs = append(errs, env.hv.DeleteVolume(ctx, id))
 			}
 		}
@@ -329,6 +340,9 @@ func runVolumes(ctx context.Context) (map[string]string, error) {
 	}
 
 	ours := map[string]bool{}
+	for name := range sweepNames {
+		ours[name] = true
+	}
 	for i := range pvs.Items {
 		pv := &pvs.Items[i]
 		if pv.Spec.ClaimRef != nil && pv.Spec.ClaimRef.Namespace == env.ns {

@@ -124,8 +124,8 @@ func hostAll[T any](h *hostSession, script string, args any) ([]T, error) {
 }
 
 // hostDo runs script on the host for its effect.
-func hostDo(h *hostSession, script string, args any) error {
-	_, err := h.run(script, args)
+func hostDo(h *hostSession, script string) error {
+	_, err := h.run(script, nil)
 	return err
 }
 

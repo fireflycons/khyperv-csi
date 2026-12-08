@@ -42,11 +42,18 @@ const (
 // createPVC makes a PVC in the run's namespace and deletes it after the spec
 // or container, waiting until its volume is gone from the PV store.
 func createPVC(ctx context.Context, name, storageClass, size string) *corev1.PersistentVolumeClaim {
+	return createPVCFrom(ctx, name, storageClass, size, nil)
+}
+
+// createPVCFrom makes a PVC with a data source: a VolumeSnapshot to restore,
+// or a PVC to clone.
+func createPVCFrom(ctx context.Context, name, storageClass, size string, source *corev1.TypedLocalObjectReference) *corev1.PersistentVolumeClaim {
 	pvc := &corev1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: env.ns},
 		Spec: corev1.PersistentVolumeClaimSpec{
 			AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 			StorageClassName: &storageClass,
+			DataSource:       source,
 			Resources: corev1.VolumeResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceStorage: resource.MustParse(size)},
 			},
@@ -172,6 +179,12 @@ func deletePod(ctx SpecContext, name string) {
 
 // waitPodRunning waits until the pod runs, and returns it.
 func waitPodRunning(ctx context.Context, name string) *corev1.Pod {
+	return waitPodRunningWithin(ctx, name, bindTimeout)
+}
+
+// waitPodRunningWithin waits as long as given until the pod runs: longer for
+// a volume that is copied before it can be used.
+func waitPodRunningWithin(ctx context.Context, name string, timeout time.Duration) *corev1.Pod {
 	var pod *corev1.Pod
 	Eventually(func() (corev1.PodPhase, error) {
 		var err error
@@ -180,7 +193,7 @@ func waitPodRunning(ctx context.Context, name string) *corev1.Pod {
 			return "", err
 		}
 		return pod.Status.Phase, nil
-	}).WithContext(ctx).WithTimeout(bindTimeout).WithPolling(2*time.Second).Should(Equal(corev1.PodRunning), "pod %s isn't running", name)
+	}).WithContext(ctx).WithTimeout(timeout).WithPolling(2*time.Second).Should(Equal(corev1.PodRunning), "pod %s isn't running", name)
 	return pod
 }
 
@@ -240,11 +253,18 @@ func createStorageClass(ctx context.Context, name string, parameters map[string]
 
 // execIn runs a command in a container and returns its stdout and stderr.
 func execIn(ctx context.Context, namespace, pod, container string, command ...string) (stdout, stderr string, err error) {
+	return execWithStdin(ctx, namespace, pod, container, nil, command...)
+}
+
+// execWithStdin runs a command in a container with stdin from a reader, if
+// it isn't nil.
+func execWithStdin(ctx context.Context, namespace, pod, container string, stdin io.Reader, command ...string) (stdout, stderr string, err error) {
 	req := env.kube.CoreV1().RESTClient().Post().
 		Resource("pods").Namespace(namespace).Name(pod).SubResource("exec").
 		VersionedParams(&corev1.PodExecOptions{
 			Container: container,
 			Command:   command,
+			Stdin:     stdin != nil,
 			Stdout:    true,
 			Stderr:    true,
 		}, scheme.ParameterCodec)
@@ -255,7 +275,7 @@ func execIn(ctx context.Context, namespace, pod, container string, command ...st
 	}
 
 	var out, errOut bytes.Buffer
-	err = executor.StreamWithContext(ctx, remotecommand.StreamOptions{Stdout: &out, Stderr: &errOut})
+	err = executor.StreamWithContext(ctx, remotecommand.StreamOptions{Stdin: stdin, Stdout: &out, Stderr: &errOut})
 	return out.String(), errOut.String(), err
 }
 
