@@ -1,5 +1,13 @@
 # Container Storage Interface for Hyper-V
 
+[![CI](https://github.com/fireflycons/khyperv-csi/actions/workflows/push.yml/badge.svg?branch=master)](https://github.com/fireflycons/khyperv-csi/actions/workflows/push.yml)
+[![Release](https://img.shields.io/github/v/release/fireflycons/khyperv-csi)](https://github.com/fireflycons/khyperv-csi/releases/latest)
+[![Go](https://img.shields.io/github/go-mod/go-version/fireflycons/khyperv-csi)](go.mod)
+[![Go Report Card](https://goreportcard.com/badge/github.com/fireflycons/khyperv-csi)](https://goreportcard.com/report/github.com/fireflycons/khyperv-csi)
+[![Docker image](https://img.shields.io/docker/v/fireflycons/hyperv-csi-plugin?sort=semver&label=image)](https://hub.docker.com/r/fireflycons/hyperv-csi-plugin)
+[![Docker pulls](https://img.shields.io/docker/pulls/fireflycons/hyperv-csi-plugin)](https://hub.docker.com/r/fireflycons/hyperv-csi-plugin)
+[![License](https://img.shields.io/github/license/fireflycons/khyperv-csi)](LICENSE)
+
 This provides a CSI for mounting Hyper-V virtual hard disks as persistent volumes for Kubernetes clusters running on a single Hyper-V server. This includes the Hyper-V service running on your workstation/laptop if you have it. You do not require a dedicated Windows Server.
 
 It comprises of the following components
@@ -241,3 +249,9 @@ To clone a volume instead, use `dataSource: {kind: PersistentVolumeClaim, name: 
 * A copy keeps the source's block and sector sizes. StorageClass parameters are ignored for a volume with a source.
 * A clone is crash-consistent, as a snapshot is.
 * Don't delete a VolumeSnapshot while a PVC is being restored from it. Kubernetes keeps the snapshot until the PVC is provisioned, but external-provisioner won't finish provisioning from a snapshot that is being deleted, so the PVC stays `Pending`. If you then delete the PVC, the restored VHDX is left in the PV store, named after the PVC (`pvc-<uid>;<id>.vhdx`), and you must delete it by hand. The snapshot itself goes at snapshot-controller's next resync, which can take 15 minutes.
+
+## License
+
+This project is licensed under the MIT License: see [LICENSE](LICENSE).
+
+The in-cluster driver includes code adapted from DigitalOcean's [csi-digitalocean](https://github.com/digitalocean/csi-digitalocean), which is licensed under the Apache License 2.0. Those files, in [internal/linux/driver](internal/linux/driver), keep their Apache 2.0 license headers and say what was changed. The license text is in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
