@@ -3,7 +3,6 @@
 [![CI](https://github.com/fireflycons/khyperv-csi/actions/workflows/push.yml/badge.svg?branch=master)](https://github.com/fireflycons/khyperv-csi/actions/workflows/push.yml)
 [![Release](https://img.shields.io/github/v/release/fireflycons/khyperv-csi)](https://github.com/fireflycons/khyperv-csi/releases/latest)
 [![Go](https://img.shields.io/github/go-mod/go-version/fireflycons/khyperv-csi)](go.mod)
-[![Go Report Card](https://goreportcard.com/badge/github.com/fireflycons/khyperv-csi)](https://goreportcard.com/report/github.com/fireflycons/khyperv-csi)
 [![Docker image](https://img.shields.io/docker/v/fireflycons/hyperv-csi-plugin?sort=semver&label=image)](https://hub.docker.com/r/fireflycons/hyperv-csi-plugin)
 [![Docker pulls](https://img.shields.io/docker/pulls/fireflycons/hyperv-csi-plugin)](https://hub.docker.com/r/fireflycons/hyperv-csi-plugin)
 [![License](https://img.shields.io/github/license/fireflycons/khyperv-csi)](LICENSE)
