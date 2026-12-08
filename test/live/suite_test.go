@@ -92,6 +92,8 @@ var _ = Describe("Live", Ordered, ContinueOnFailure, func() {
 	topologySpecs()
 	provisionSpecs()
 	expandSpecs()
+	missingSpecs()
+	outageSpecs()
 })
 
 var _ = BeforeSuite(func(ctx SpecContext) {
