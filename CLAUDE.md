@@ -54,6 +54,7 @@ Run everything through the Makefile; `make help` lists the targets.
 - `make scan-image IMAGE=<ref>` (Linux): runs trivy (pinned and checksum-verified the same way) on an image, and fails on fixable HIGH or CRITICAL vulnerabilities. The release workflow runs it before pushing the image.
 - `make lint`: runs golangci-lint (config in `.golangci.yml`). On Linux you can also lint the Windows code with `GOOS=windows golangci-lint run ./internal/...`.
 - `make test-powershell` (or `pwsh -File powershell-modules/Invoke-Tests.ps1`): runs PSScriptAnalyzer, then the Pester unit tests for the PowerShell module. Hyper-V is mocked, so it runs on Linux too. See [powershell-modules/README.md](powershell-modules/README.md) for how the stubs and fake work. CI runs it under pwsh on Linux and Windows, and under Windows PowerShell 5.1.
+- `make test-live CRED=<clixml>` (Windows): runs the live suite in `test/live` (build tags `windows && live`) against the installed service and chart. See [docs/dev/live-testing.md](docs/dev/live-testing.md). CI only vets it.
 - `make executable`: builds the binary for the host OS.
 - `make powershell` (Windows only): packs the module into `cmd/khypervprovider/psmodule/khyperv-csi.<ver>.nupkg`, which is embedded with `go:embed`. The file is gitignored, so `GOOS=windows go vet ./cmd/...` fails on Linux unless it is present.
 - `make swagger`: regenerates `internal/windows/swaggerui` from the swag annotations in `controller/routes.go`.

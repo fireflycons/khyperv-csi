@@ -2,7 +2,7 @@
 
 How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-The last full live test passed on 2026-12-08, on Hyper-V Server 2019 with only Windows PowerShell 5.1, with plugin image `0.2.0-dev9` and the service built from the `feat/fixed-vhd` branch (PR #18). All nine tests passed, except that test 6's check of a VolumeAttachment left over from an earlier install was not repeated, and csi-sanity's Node tests can't run (see test 9). The run found and fixed: fixed volumes failing because the service looked up the new disk with an empty PV store path; an idle volume's filesystem not growing after expansion until the node rescanned the disk; and three csi-sanity failures (DeleteVolume refusing a malformed ID, and ControllerPublishVolume reporting an unknown volume before a missing argument). Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
+The last full live test passed on 2026-12-08, on Hyper-V Server 2019 with only Windows PowerShell 5.1, with plugin image `0.2.0-dev9` and the service built from the `feat/fixed-vhd` branch (PR #18). All nine tests passed, except that test 6's check of a VolumeAttachment left over from an earlier install was not repeated, and csi-sanity's Node tests can't run (see test 9). The run found and fixed: fixed volumes failing because the service looked up the new disk with an empty PV store path; an idle volume's filesystem not growing after expansion until the node rescanned the disk; and three csi-sanity failures (DeleteVolume refusing a malformed ID, and ControllerPublishVolume reporting an unknown volume before a missing argument). The Ginkgo suite (`make test-live`) then passed in full on the same day: 43 specs in 29 minutes, with csi-sanity at 50 passed and its 2 expected failures. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
 
 ## Open items
 
@@ -90,6 +90,8 @@ The chart creates the StorageClasses `hv-block-storage`, `hv-block-storage-retai
 The chart adds the snapshotter sidecar and the VolumeSnapshotClass `hv-snapshot` only if the cluster serves `snapshot.storage.k8s.io/v1` when the chart is installed. Install the external-snapshotter CRDs and snapshot-controller first (see Snapshots, Restore and Clone in the README), or run `helm upgrade` again after installing them. Check with `kubectl get volumesnapshotclass hv-snapshot`, and that the controller pod has a `csi-snapshotter` container.
 
 ## Tests
+
+The Ginkgo suite in `test/live` runs these tests. On Windows, as the user who made the credential, run `make test-live CRED=<path>`, where `<path>` is a credential of an administrator on the Hyper-V host saved with `Export-Clixml`. The suite finds the cluster from the kubeconfig and the service from the chart. A full run takes about 30 minutes; `LABELS='!Disruptive'` skips tests 7 and 8, which stop the service. [live-suite-plan.md](live-suite-plan.md) describes what each spec checks. Use the steps below to investigate a failure, and for test 6's check of a VolumeAttachment left over from an earlier install, which the suite doesn't run.
 
 Run these in order. Record any failure with the service's event log (Windows Event Viewer, Application log, source `khypervprovider`) and the controller and node pod logs. Before the 2026-12-06 fix, the service wrote nothing to the event log.
 
