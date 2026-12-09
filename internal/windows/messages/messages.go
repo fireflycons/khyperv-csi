@@ -46,7 +46,7 @@ const (
 
 	CONTROLLER_PUBLISH_VOLUME        = "publish volume called"
 	CONTROLLER_PUBLISH_VOLUME_FAILED = "unable to publish volume"
-	CONTROLLER_VOLUME_PUBLISHED      = "volume was pubished"
+	CONTROLLER_VOLUME_PUBLISHED      = "volume was published"
 
 	CONTROLLER_UNPUBLISH_VOLUME        = "unpublish volume called"
 	CONTROLLER_UNPUBLISH_VOLUME_FAILED = "unable to unmount volume"
@@ -54,7 +54,7 @@ const (
 
 	CONTROLLER_EXPAND_VOLUME        = "expand volume called"
 	CONTROLLER_EXPAND_VOLUME_FAILED = "unable to expand volume"
-	CONTROLLER_VOLUME_EXPANDED      = "volume waas expanded"
+	CONTROLLER_VOLUME_EXPANDED      = "volume was expanded"
 
 	CONTROLLER_CREATE_SNAPSHOT        = "create snapshot called"
 	CONTROLLER_CREATE_SNAPSHOT_FAILED = "unable to create snapshot"

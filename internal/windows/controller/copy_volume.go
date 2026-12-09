@@ -57,7 +57,7 @@ func (s *controllerServer) volumeCopyStatus(name string, log *logrus.Entry) erro
 	status, known := s.copies.Status(jobID)
 
 	if known && status.State == filecopy.Running {
-		log.WithField("copied_bytes", status.Copied).Info(messages.CONTROLLER_VOLUME_COPYING)
+		log.WithField("copied_bytes", status.Copied).Debug(messages.CONTROLLER_VOLUME_COPYING)
 		return copyInProgress(name)
 	}
 

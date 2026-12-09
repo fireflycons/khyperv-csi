@@ -17,7 +17,7 @@ func (s *controllerServer) GetCapacity() (*rest.GetCapacityResponse, error) {
 		"method": "get_capacity",
 	})
 
-	log.Info(messages.CONTROLLER_GET_CAPACITY)
+	log.Debug(messages.CONTROLLER_GET_CAPACITY)
 
 	free, err := vhd.GetCapacity(s.runner, s.PVStore)
 
@@ -25,7 +25,7 @@ func (s *controllerServer) GetCapacity() (*rest.GetCapacityResponse, error) {
 		return nil, s.processError(err, log, messages.CONTROLLER_GET_CAPACITY_FAILED)
 	}
 
-	log.Info(messages.CONTROLLER_GOT_CAPACITY)
+	log.Debug(messages.CONTROLLER_GOT_CAPACITY)
 
 	return &rest.GetCapacityResponse{
 		AvailableCapacity: free,

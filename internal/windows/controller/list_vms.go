@@ -16,7 +16,7 @@ func (s *controllerServer) ListVms() (*rest.ListVMResponse, error) {
 		"method": "list_vms",
 	})
 
-	log.Info(messages.CONTROLLER_LIST_VMS)
+	log.Debug(messages.CONTROLLER_LIST_VMS)
 
 	vms, err := vhd.GetVMs(s.runner)
 
@@ -24,7 +24,7 @@ func (s *controllerServer) ListVms() (*rest.ListVMResponse, error) {
 		return nil, s.processError(err, log, messages.CONTROLLER_LIST_VMS_FAILED)
 	}
 
-	log.Info(messages.CONTROLLER_VMS_LISTED)
+	log.Debug(messages.CONTROLLER_VMS_LISTED)
 
 	return vms, nil
 }

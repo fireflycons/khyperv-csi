@@ -17,7 +17,7 @@ func (s *controllerServer) UnpublishVolume(volumeId, nodeId string) error {
 		"method":    "unpublish_volume",
 	})
 
-	log.Info(messages.CONTROLLER_UNPUBLISH_VOLUME)
+	log.Debug(messages.CONTROLLER_UNPUBLISH_VOLUME)
 
 	err := vhd.Detach(s.runner, s.PVStore, volumeId, nodeId)
 

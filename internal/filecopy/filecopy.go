@@ -248,7 +248,7 @@ func (m *Manager) copy(ctx context.Context, r *job) (string, error) {
 		return "", ctx.Err()
 	}
 
-	m.log.WithField("job", r.ID).Info("Copy started")
+	m.log.WithField("job", r.ID).Debug("Copy started")
 
 	if err := m.writeFile(ctx, r); err != nil {
 		return "", err

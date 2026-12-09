@@ -16,7 +16,7 @@ func (s *controllerServer) GetVm(nodeId string) (*rest.GetVMResponse, error) {
 		"method": "get_vm",
 	})
 
-	log.Info(messages.CONTROLLER_GET_VM)
+	log.Debug(messages.CONTROLLER_GET_VM)
 
 	vm, err := vhd.GetVM(s.runner, nodeId)
 
@@ -24,7 +24,7 @@ func (s *controllerServer) GetVm(nodeId string) (*rest.GetVMResponse, error) {
 		return nil, s.processError(err, log, messages.CONTROLLER_GET_VM_FAILED)
 	}
 
-	log.Info(messages.CONTROLLER_GOT_VM)
+	log.Debug(messages.CONTROLLER_GOT_VM)
 
 	return vm, nil
 }

@@ -18,7 +18,7 @@ func (s *controllerServer) GetVolume(name string) (*rest.GetVolumeResponse, erro
 		"method":      "get_volume",
 	})
 
-	log.Info(messages.CONTROLLER_GET_VOLUME)
+	log.Debug(messages.CONTROLLER_GET_VOLUME)
 
 	vol, err := vhd.GetByID(s.runner, s.PVStore, name)
 
@@ -43,7 +43,7 @@ func (s *controllerServer) GetVolume(name string) (*rest.GetVolumeResponse, erro
 		Size: vol.Size,
 	}
 
-	log.WithField("response", resp).Info(messages.CONTROLLER_GET_VOLUME_OK)
+	log.WithField("response", resp).Debug(messages.CONTROLLER_GET_VOLUME_OK)
 
 	return resp, nil
 }

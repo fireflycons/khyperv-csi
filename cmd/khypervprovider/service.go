@@ -94,7 +94,7 @@ func runService(name string, isDebug bool) error {
 	if isDebug {
 		logger = logging.NewDebug()
 	} else {
-		logger = logging.New(logrus.InfoLevel)
+		logger = logging.New(serviceLogLevel(logLevelFlag))
 		gin.SetMode(gin.ReleaseMode)
 	}
 

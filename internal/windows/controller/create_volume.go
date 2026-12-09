@@ -29,7 +29,7 @@ func (s *controllerServer) CreateVolume(name string, size int64, options rest.Vo
 		"volume_source":  source,
 		"method":         "create_volume",
 	})
-	log.Info(messages.CONTROLLER_CREATE_VOLUME)
+	log.Debug(messages.CONTROLLER_CREATE_VOLUME)
 
 	// Copies and fixed disks are made in the background
 	background := source.IsSet() || options.Fixed
@@ -68,7 +68,7 @@ func (s *controllerServer) CreateVolume(name string, size int64, options rest.Vo
 			return nil, rest.NewError(codes.AlreadyExists, fmt.Sprintf("volume exists with different options: %+v", options))
 		}
 
-		log.Info(messages.CONTROLLER_VOLUME_ALREADY_CREATED)
+		log.Debug(messages.CONTROLLER_VOLUME_ALREADY_CREATED)
 
 		return &rest.GetVolumeResponse{
 			Name: vol.Name,

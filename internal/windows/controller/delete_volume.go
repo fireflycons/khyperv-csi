@@ -17,7 +17,7 @@ func (s *controllerServer) DeleteVolume(volId string) error {
 		"method":    "delete_volume",
 	})
 
-	log.Info(messages.CONTROLLER_VOLUME_DELETE)
+	log.Debug(messages.CONTROLLER_VOLUME_DELETE)
 
 	if volId == "" {
 		log.Error()
