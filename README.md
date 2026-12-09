@@ -100,6 +100,15 @@ Installation artifacts are as follows
 
 Unless you have specified a directory in which to store VHD files with `--directory`, when the service first starts, it will examine all local disks and pick the one with the most free space on which to store persistent volume disks. It will create a directory `Kubernetes Persistent Volumes` at the root of this disk. Volume provisioning will fail when the free space on the disk where the volume store has been created drops below 5GB. If specifying your own directory, it is advisable to pick one that is not the same directory being used by Hyper-V to store other VHDs, such as those created when you provisioned your cluster.
 
+The service writes to the Windows Application event log, under source `khypervprovider`. At the default `--log-level` of 4 (info), it logs changes, such as volumes created, attached or deleted, and errors. Install with `--log-level 5` (debug) to log every API call as well. To change the level of an installed service without reinstalling it, which would make a new API key, change its command line and restart it, in PowerShell as Administrator:
+
+```powershell
+$svc = Get-CimInstance Win32_Service -Filter "Name='khypervprovider'"
+$path = ($svc.PathName -replace ' --log-level \d+', '') + ' --log-level 5'   # leave off the last part to go back to the default
+$svc | Invoke-CimMethod -MethodName Change -Arguments @{ PathName = $path }
+Restart-Service khypervprovider
+```
+
 When the installation completes it will print the API key and the URL of the REST endpoint both of which will be required when installing the in-cluster provisioner.
 
 The installer does not open a firewall port. If Windows Firewall is enabled on the Hyper-V server, allow inbound TCP on the service's port (8080 unless you chose another) from your cluster nodes, for example `New-NetFirewallRule -DisplayName khypervprovider -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress <node subnet> -Action Allow`.

@@ -100,3 +100,10 @@ func TestIsPublicPath(t *testing.T) {
 		assert.Equal(t, want, isPublicPath(path), path)
 	}
 }
+
+func TestServiceLogLevel(t *testing.T) {
+	assert.Equal(t, logrus.InfoLevel, serviceLogLevel(uint32(logrus.InfoLevel)))
+	assert.Equal(t, logrus.DebugLevel, serviceLogLevel(uint32(logrus.DebugLevel)))
+	assert.Equal(t, logrus.TraceLevel, serviceLogLevel(uint32(logrus.TraceLevel)))
+	assert.Equal(t, logrus.TraceLevel, serviceLogLevel(99), "above trace is capped")
+}

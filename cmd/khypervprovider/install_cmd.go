@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
@@ -62,6 +63,7 @@ func init() {
 	installCmd.Flags().StringVarP(&certFlag, "cert", "c", "", "Provided certificate to use for HTTPS serving")
 	installCmd.Flags().StringVarP(&keyFlag, "key", "k", "", "Key associated with the provided certificate")
 	installCmd.Flags().StringVarP(&pvDirectoryFlag, "directory", "d", "", "Directory to store PV disks in. Omit to have the service choose.")
+	installCmd.Flags().Uint32Var(&logLevelFlag, "log-level", uint32(logrus.InfoLevel), logLevelUsage)
 
 	installCmd.MarkFlagsRequiredTogether("cert", "key")
 	installCmd.MarkFlagsMutuallyExclusive("ssl", "cert")
@@ -168,6 +170,16 @@ func doInstall() error { //nolint:gocyclo // not worth splitting up
 			[]string{
 				"--port",
 				strconv.Itoa(int(portFlag)),
+			}...,
+		)
+	}
+
+	if logLevelFlag != uint32(logrus.InfoLevel) {
+		serviceArgs = append(
+			serviceArgs,
+			[]string{
+				"--log-level",
+				strconv.Itoa(int(logLevelFlag)),
 			}...,
 		)
 	}

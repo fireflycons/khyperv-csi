@@ -29,6 +29,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows/svc"
 
@@ -37,8 +38,9 @@ import (
 )
 
 var (
-	portFlag   uint32
-	apiKeyFlag string
+	portFlag     uint32
+	apiKeyFlag   string
+	logLevelFlag uint32
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -62,6 +64,18 @@ The without arguments form is intended to be invoked by the Windows service cont
 	},
 }
 
+// logLevelUsage describes --log-level, for the service and for install.
+const logLevelUsage = "Log level for the event log: 4 info, 5 debug (every API call), 6 trace (higher = more verbose)"
+
+// serviceLogLevel converts --log-level to a logrus level, capping it at trace.
+func serviceLogLevel(level uint32) logrus.Level {
+	if level > uint32(logrus.TraceLevel) {
+		return logrus.TraceLevel
+	}
+
+	return logrus.Level(level)
+}
+
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
@@ -78,6 +92,7 @@ func init() {
 	rootCmd.Flags().StringVar(&certFlag, "cert", "", "Certificate to use for HTTPS serving")
 	rootCmd.Flags().StringVar(&keyFlag, "key", "", "Key to use for HTTPS serving")
 	rootCmd.Flags().StringVar(&pvDirectoryFlag, "directory", "", "Directory to store PV disks in. Omit to have the service choose.")
+	rootCmd.Flags().Uint32Var(&logLevelFlag, "log-level", uint32(logrus.InfoLevel), logLevelUsage)
 
 	shared.InitDocCmd(rootCmd)
 	shared.InitSysinfoCmd(rootCmd)
