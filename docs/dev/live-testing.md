@@ -2,7 +2,7 @@
 
 How to test the driver end to end on a real Hyper-V server and cluster. A new working session, on Windows or Linux, should start here.
 
-The last full live test passed on 2026-12-08, on Hyper-V Server 2019 with only Windows PowerShell 5.1, with plugin image `0.2.0-dev9` and the service built from the `feat/fixed-vhd` branch (PR #18). All nine tests passed, except that test 6's check of a VolumeAttachment left over from an earlier install was not repeated, and csi-sanity's Node tests can't run (see test 9). The run found and fixed: fixed volumes failing because the service looked up the new disk with an empty PV store path; an idle volume's filesystem not growing after expansion until the node rescanned the disk; and three csi-sanity failures (DeleteVolume refusing a malformed ID, and ControllerPublishVolume reporting an unknown volume before a missing argument). The Ginkgo suite (`make test-live`) then passed in full on the same day: 43 specs in 29 minutes, with csi-sanity at 50 passed and its 2 expected failures. Version 0.2.0 is merged but not yet released: push tag `v0.2.0`, or merge a PR without `NO_RELEASE` in its title.
+The last full live test passed on 2026-12-08, on Hyper-V Server 2019 with only Windows PowerShell 5.1, with plugin image `0.2.0-dev9` and the service built from the `feat/fixed-vhd` branch (PR #18). All nine tests passed, except that test 6's check of a VolumeAttachment left over from an earlier install was not repeated, and csi-sanity's Node tests can't run (see test 9). The run found and fixed: fixed volumes failing because the service looked up the new disk with an empty PV store path; an idle volume's filesystem not growing after expansion until the node rescanned the disk; and three csi-sanity failures (DeleteVolume refusing a malformed ID, and ControllerPublishVolume reporting an unknown volume before a missing argument). The Ginkgo suite (`make test-live`) then passed in full on the same day: 43 specs in 29 minutes, with csi-sanity at 50 passed and its 2 expected failures. Version 1.0.0 was released on 2026-12-09, with PR #20.
 
 ## Open items
 
@@ -49,7 +49,7 @@ Things that trip up a local Windows run:
 
 The cluster needs an image of the branch's `hyperv-csi-plugin`. The Makefile builds images only on Linux (`make image`). Use a dev tag, and a new one for each rebuild (`0.2.0-dev`, `0.2.0-dev2`, …): the chart's `image.pullPolicy` is `IfNotPresent`, so a node that already has a tag never pulls it again. Never push over a released tag.
 
-- **On Linux:** build it with `make image`, which tags `fireflycons/hyperv-csi-plugin:$(VERSION)` (0.2.0 from `VERSION.txt`), then retag it with the dev tag before pushing.
+- **On Linux:** build it with `make image`, which tags `fireflycons/hyperv-csi-plugin:$(VERSION)` (the version in `VERSION.txt`), then retag it with the dev tag before pushing.
 - **On Windows with Docker:** start Docker Desktop, cross-compile with `$env:GOOS='linux'; $env:CGO_ENABLED='0'; go build -o hyperv-csi-plugin ./cmd/csi`, then `docker build -t <repo>:<dev-tag> --build-arg EXECUTABLE=hyperv-csi-plugin -f docker/Dockerfile .` and push it to a registry the nodes can pull from.
 
 Whatever you choose, set `image.tag` (and `image.repository` if needed) when installing the chart. The chart's own default tag, `appVersion` in `chart/Chart.yaml`, is correct only in release builds, which stamp it.
