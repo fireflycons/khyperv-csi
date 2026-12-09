@@ -9,6 +9,8 @@ linux-csi-driver/
 .secrets
 powershell-modules/publish/
 *.exe
+# The CLI docs folder is named after the exe. The trailing slash re-includes the folder only, so .exe files are still ignored, inside it too.
+!docs/khypervprovider.exe/
 *.crt
 *.key
 /notes.md
